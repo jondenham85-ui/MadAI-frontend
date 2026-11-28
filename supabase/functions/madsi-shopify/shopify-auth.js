@@ -3,6 +3,10 @@ const decodePart = (value) => {
   return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
 };
 
+export function isShopifyInvalidIdTokenStatus(status) {
+  return status === 400;
+}
+
 const equalBytes = (a, b) => {
   if (a.length !== b.length) return false;
   let diff = 0;
