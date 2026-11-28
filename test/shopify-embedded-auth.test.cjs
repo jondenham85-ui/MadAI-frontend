@@ -66,3 +66,15 @@ test('rejects a token signed with a different client secret', async () => {
   const token = await makeToken({}, 'not-the-real-secret');
   await assert.rejects(() => validateShopifyIdToken(token, CLIENT_ID, CLIENT_SECRET, NOW), /INVALID_SHOPIFY_SESSION/);
 });
+
+test('classifies Shopify HTTP 400 as a retryable expired ID token', async () => {
+  const { isShopifyInvalidIdTokenStatus } = await import('../supabase/functions/madsi-shopify/shopify-auth.js');
+  assert.equal(isShopifyInvalidIdTokenStatus(400), true);
+});
+
+test('does not retry non-400 Shopify token exchange failures', async () => {
+  const { isShopifyInvalidIdTokenStatus } = await import('../supabase/functions/madsi-shopify/shopify-auth.js');
+  assert.equal(isShopifyInvalidIdTokenStatus(401), false);
+  assert.equal(isShopifyInvalidIdTokenStatus(403), false);
+  assert.equal(isShopifyInvalidIdTokenStatus(500), false);
+});
