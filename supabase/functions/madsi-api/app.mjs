@@ -185,6 +185,22 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       const claimed=claim.data;
       const backgroundTask=(async()=>{
         const taskStartedAt=Date.now();let taskStage='model_execution';
+        let heartbeatBusy=false;
+        const heartbeat=setInterval(async()=>{
+          if(heartbeatBusy)return;
+          heartbeatBusy=true;
+          const heartbeatAt=new Date().toISOString();
+          try{
+            const renewed=await admin.from('ai_task_jobs').update({updated_at:heartbeatAt,lease_expires_at:new Date(Date.now()+120000).toISOString()})
+              .eq('id',claimed.id).eq('user_id',uid).eq('status','processing').eq('execution_request_id',executionKey).select('id').maybeSingle();
+            if(renewed.error)console.error('MADSI_TASK_LEASE_RENEWAL_FAILED',{jobId:claimed.id});
+            else if(!renewed.data)console.warn('MADSI_TASK_LEASE_NO_LONGER_OWNED',{jobId:claimed.id});
+          }catch{
+            console.error('MADSI_TASK_LEASE_RENEWAL_FAILED',{jobId:claimed.id});
+          }finally{
+            heartbeatBusy=false;
+          }
+        },30000);
         try{
           const result=await executeAI({kind:'task',input:{prompt:claimed.prompt,timezone:claimed.timezone||'UTC',build:false,stream:false,requestId:executionKey},requestKey:executionKey,uid,profile,caller:db,service:admin,getEnv,authorization,fetchImpl});
           taskStage='result_save';
@@ -204,6 +220,8 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
           const failed=await admin.from('ai_task_jobs').update({status:'failed',error_message:message.slice(0,500),error_status:Number.isInteger(error?.status)?error.status:null,error_code:typeof error?.payload?.code==='string'?error.payload.code:null,completed_at:finishedAt,updated_at:finishedAt,lease_expires_at:null}).eq('id',claimed.id).eq('user_id',uid).eq('status','processing').eq('execution_request_id',executionKey);
           if(failed.error)console.error('MADSI_TASK_FAILURE_STATUS_SAVE_FAILED',{jobId:claimed.id});
           console.error('MADSI_TASK_FAILED',{jobId:claimed.id,stage:taskStage,durationMs:Date.now()-taskStartedAt,errorName:typeof error?.name==='string'?error.name:'Error'});
+        }finally{
+          clearInterval(heartbeat);
         }
       })();
       const runtime=globalThis.EdgeRuntime;
