@@ -101,3 +101,71 @@ export function onAuthStateChange(listener: (session: SupabaseSession | null) =>
   window.addEventListener('storage', onStorage);
   return () => { listeners.delete(listener); window.removeEventListener('storage', onStorage); };
 }
+
+
+const OAUTH_VERIFIER_KEY = 'madsi.oauth.google.verifier';
+const OAUTH_STATE_KEY = 'madsi.oauth.google.state';
+const OAUTH_INTENT_KEY = 'madsi.oauth.checkout-intent';
+
+function base64Url(bytes: Uint8Array) {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+
+export async function startGoogleOAuth(search = '') {
+  if (typeof window === 'undefined') throw new SupabaseAuthError(500, 'Google sign-in is only available in a browser.');
+  const { url, key } = config();
+  const random = new Uint8Array(32);
+  crypto.getRandomValues(random);
+  const verifier = base64Url(random);
+  const challenge = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  const stateBytes = new Uint8Array(24);
+  crypto.getRandomValues(stateBytes);
+  const state = base64Url(stateBytes);
+  sessionStorage.setItem(OAUTH_VERIFIER_KEY, verifier);
+  sessionStorage.setItem(OAUTH_STATE_KEY, state);
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const plan = params.get('checkout') || params.get('plan') || '';
+  const interval = params.get('interval') || 'month';
+  const validPlans = new Set(['chat', 'tasks', 'premium', 'business_team', 'business_scale']);
+  if (validPlans.has(plan) && ['month', 'year'].includes(interval)) {
+    sessionStorage.setItem(OAUTH_INTENT_KEY, new URLSearchParams({ plan, interval }).toString());
+  } else {
+    sessionStorage.removeItem(OAUTH_INTENT_KEY);
+  }
+  const callback = new URL('/auth/callback', window.location.origin).toString();
+  const authorize = new URL(`${url}/auth/v1/authorize`);
+  authorize.search = new URLSearchParams({
+    provider: 'google',
+    redirect_to: callback,
+    code_challenge: challenge,
+    code_challenge_method: 's256',
+    state,
+    flow_type: 'pkce',
+    scopes: 'openid email profile',
+  }).toString();
+  authorize.searchParams.set('apikey', key);
+  window.location.assign(authorize.toString());
+}
+
+export async function completeGoogleOAuth(code: string, returnedState: string) {
+  if (typeof window === 'undefined') throw new SupabaseAuthError(500, 'OAuth callback is only available in a browser.');
+  const verifier = sessionStorage.getItem(OAUTH_VERIFIER_KEY);
+  const expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+  sessionStorage.removeItem(OAUTH_VERIFIER_KEY);
+  sessionStorage.removeItem(OAUTH_STATE_KEY);
+  if (!verifier || !expectedState || !returnedState || returnedState !== expectedState) {
+    sessionStorage.removeItem(OAUTH_INTENT_KEY);
+    throw new SupabaseAuthError(400, 'Google sign-in could not be verified. Please try again.');
+  }
+  const payload = await request('/token?grant_type=pkce', { auth_code: code, code_verifier: verifier });
+  return setSession(payload);
+}
+
+export function takeGoogleOAuthCheckoutIntent() {
+  if (typeof window === 'undefined') return '';
+  const value = sessionStorage.getItem(OAUTH_INTENT_KEY) || '';
+  sessionStorage.removeItem(OAUTH_INTENT_KEY);
+  return value;
+}
