@@ -59,8 +59,9 @@ async function request(path: string, body?: Record<string, unknown>, token?: str
 export async function signInWithPassword(email: string, password: string) {
   return setSession(await request('/token?grant_type=password', { email, password }));
 }
-export async function signUpWithPassword(name: string, email: string, password: string) {
-  const payload = await request('/signup', { email, password, data: { name } });
+export async function signUpWithPassword(name: string, email: string, password: string, emailRedirectTo?: string) {
+  const path = emailRedirectTo ? '/signup?redirect_to=' + encodeURIComponent(emailRedirectTo) : '/signup';
+  const payload = await request(path, { email, password, data: { name } });
   return payload.access_token && payload.refresh_token ? setSession(payload) : null;
 }
 async function refreshStored(expected?: string): Promise<SupabaseSession | null> {
