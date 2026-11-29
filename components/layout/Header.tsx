@@ -22,6 +22,7 @@ export default function Header() {
   const closeMenu = () => setOpen(false);
   const links = [
     { href: '/synth', label: 'Chat' },
+    { href: '/intelligence', label: 'Intelligence' },
     { href: '/workspace', label: 'Workspace' },
     { href: '/agents', label: 'Agents' },
     { href: '/business', label: 'Business' },
