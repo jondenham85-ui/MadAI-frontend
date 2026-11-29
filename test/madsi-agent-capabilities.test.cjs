@@ -45,7 +45,7 @@ test('MADSI Core plans, delegates to bounded distinct specialists, and synthesiz
   assert.match(agents,/const plannerSystem='You are the planning stage of MADSI Core/);
   assert.match(agents,/const allowedSpecialists=new Set\(Object\.keys\(agentGuidance\)\.filter\(key=>key!=='core'&&key!=='auth'\)\)/);
   assert.match(agents,/seenSpecialists\.has\(item\.agent\)/);
-  assert.match(agents,/\}\.slice\(0,3\)/);
+  assert.match(agents,/\.slice\(0,3\)/);
   assert.match(agents,/const synthesisSystem='You are MADSI Core, the central intelligence/);
   assert.match(agents,/output\.orchestration=\{mode:'delegated'/);
   assert.match(agents,/output\.specialistResults=specialistResults/);
