@@ -1,22 +1,22 @@
 {
-  "name": "MADSI",
+  "id": "/",
+  "name": "MADSI — MAD Synthetic Intelligence",
   "short_name": "MADSI",
-  "description": "Madison Synthetic Intelligence",
+  "description": "Your connected MADSI intelligence workspace.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#00FFFF",
-  "orientation": "portrait",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#031b1e",
+  "theme_color": "#031b1e",
+  "orientation": "portrait-primary",
+  "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "/madsi-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
