@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { buildPricingCheckoutUrl, parseCheckoutIntent } from "@/lib/billingCheckout";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -38,6 +39,11 @@ export default function SignupForm() {
       const result = await register(safeName, safeEmail, safePassword);
 
       if (result?.user) {
+        const checkoutIntent = parseCheckoutIntent(window.location.search);
+        if (checkoutIntent) {
+          router.push(buildPricingCheckoutUrl(checkoutIntent.plan, checkoutIntent.interval));
+          return;
+        }
         router.push("/");
         return;
       }
