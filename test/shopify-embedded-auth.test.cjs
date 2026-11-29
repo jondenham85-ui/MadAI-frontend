@@ -78,3 +78,56 @@ test('does not retry non-400 Shopify token exchange failures', async () => {
   assert.equal(isShopifyInvalidIdTokenStatus(403), false);
   assert.equal(isShopifyInvalidIdTokenStatus(500), false);
 });
+
+test('retries a stale browser session once with a newly requested Shopify token', async () => {
+  const { connectWithShopifySession } = await import('../lib/shopify-embedded.mjs');
+  let minted = 0;
+  const sent = [];
+  const bridge = { idToken: async () => `token-${++minted}` };
+  const result = await connectWithShopifySession(bridge, async token => {
+    sent.push(token);
+    if (sent.length === 1) throw Object.assign(new Error('Expired'), { retryShopifySession: true });
+    return { connected: true };
+  });
+  assert.deepEqual(sent, ['token-1', 'token-2']);
+  assert.deepEqual(result, { connected: true });
+});
+
+test('does not retry owner errors or loop when both Shopify sessions fail', async () => {
+  const { connectWithShopifySession } = await import('../lib/shopify-embedded.mjs');
+  for (const retryShopifySession of [false, true]) {
+    let minted = 0;
+    const error = Object.assign(new Error('Rejected'), { retryShopifySession });
+    await assert.rejects(connectWithShopifySession({ idToken: async () => String(++minted) }, async () => {
+      throw error;
+    }), e => e === error);
+    assert.equal(minted, retryShopifySession ? 2 : 1);
+  }
+});
+
+test('returns to embedded Business Center after sign-in without forwarding auth material', async () => {
+  const { businessLoginUrl } = await import('../lib/shopify-embedded.mjs');
+  const url = businessLoginUrl('?embedded=1&host=abc&shop=example-store.myshopify.com&id_token=private&hmac=private', true);
+  assert.equal(new URL(url, 'https://app.example').searchParams.get('next'),
+    '/business?shop=example-store.myshopify.com&host=abc&embedded=1');
+  assert.equal(businessLoginUrl('?host=untrusted', false), '/login?next=%2Fbusiness');
+});
+
+test('loads App Bridge once, with Shopify configuration already in the document head', async () => {
+  const { loadAppBridge } = await import('../lib/shopify-embedded.mjs');
+  const shopify = { idToken: async () => 'test-token' };
+  const doc = {
+    createElement: tag => ({ tag, remove() {} }),
+    head: {
+      append(key, config, script) {
+        assert.deepEqual([key.tag, key.name, key.content], ['meta', 'shopify-api-key', CLIENT_ID]);
+        assert.deepEqual([config.tag, config.name, config.content], ['meta', 'shopify-disabled-features', 'fetch']);
+        assert.match(script.src, /^https:\/\/cdn\.shopify\.com\//);
+        queueMicrotask(() => script.onload());
+      },
+    },
+  };
+  const loading = loadAppBridge(CLIENT_ID, doc, { shopify });
+  assert.equal(loadAppBridge(CLIENT_ID, doc, { shopify }), loading);
+  assert.equal(await loading, shopify);
+});
