@@ -88,7 +88,7 @@ export default function AgentCommandCenter() {
   }
   if (loading) return <main className="min-h-screen bg-black p-6 text-cyan-100" role="status">Restoring your account…</main>;
   if (!user) return <main className="min-h-screen bg-black p-6 text-cyan-100"><h1 className="text-3xl">Sign in to MADSI</h1><p>Sign in to access your Auth Agent.</p><a href="/login?next=/agents" className="underline">Sign in</a></main>;
-  const isOwner = user.role === 'OWNER' || user.role === 'ADMIN';
+  const isOwner = user.role === 'OWNER';
   return <main className="min-h-screen bg-black p-4 text-cyan-100 sm:p-8"><div className="mx-auto max-w-6xl space-y-6">
     <header><p className="eyebrow">MADSI / {isOwner ? 'OWNER COMMAND CENTER' : 'ACCOUNT SUPPORT'}</p><h1 className="text-3xl font-bold text-cyan-300">{isOwner ? 'Agent commands and execution history' : 'MADSI Auth Agent'}</h1><p className="mt-2 max-w-2xl text-slate-300">{isOwner ? 'Coordinate the agent team and review saved execution history.' : 'Get help with your own sign-in, email confirmation, Google sign-in, session, and account access.'}</p><nav className="mt-3 flex flex-wrap gap-5"><a href="/synth" className="underline">Synth Console</a>{isOwner && <><a href="/admin" className="underline">Owner dashboard</a><a href="/automations" className="underline">Automation Studio</a></>}</nav></header>
     {error&&<p className="mad-error" role="alert">{error}</p>}
