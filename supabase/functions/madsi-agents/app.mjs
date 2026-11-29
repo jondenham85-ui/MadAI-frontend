@@ -313,7 +313,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
       const authorization=accessToken?'Bearer '+accessToken:undefined;
       const profiles=await db('profiles?id=eq.'+encodeURIComponent(userId)+'&select=id,role,name,plan&limit=1');
       if(!profiles?.[0])throw fault(403,'Account profile unavailable');
-      const isOwner=profiles[0].role==='OWNER'||profiles[0].role==='ADMIN';
+      const isOwner=profiles[0].role==='OWNER';
       // MADSI_KNOWLEDGE_REVIEW_ROUTES: owner-only review queue.
       if(path==='/knowledge/drafts'&&req.method==='GET'){
         if(profiles[0].role!=='OWNER')throw fault(403,'Owner access required');
