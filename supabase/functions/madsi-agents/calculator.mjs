@@ -22,7 +22,7 @@ export function evaluateMathRequest(request){
   const match=request.trim().match(/^(?:please\s+)?(?:calculate|compute|what\s+is|what's|whats|how\s+much\s+is)\s+(.+?)\s*[?。.!]?$/i);
   if(!match)return null;
   const expression=match[1]
-    .replace(/(\\d+(?:\\.\\d+)?)\\s*%\\s+of\\s+(\\d+(?:\\.\\d+)?)/gi,'($1/100)*$2')
+    .replace(/(\d+(?:\.\d+)?)\s*%\s+of\s+(\d+(?:\.\d+)?)/gi,'($1/100)*$2')
     .replace(/[,$€£]/g,'')
     .replace(/\b(multiplied\s+by|times)\b/gi,'*')
     .replace(/\b(divided\s+by|over)\b/gi,'/')
