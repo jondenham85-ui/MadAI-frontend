@@ -39,3 +39,20 @@ test('background AI tasks renew their processing lease and stop the heartbeat on
   assert.match(api,/\.eq\('execution_request_id',executionKey\)/);
   assert.match(api,/finally\{\s*clearInterval\(heartbeat\);\s*\}/);
 });
+
+test('MADSI Core plans, delegates to bounded distinct specialists, and synthesizes their results',()=>{
+  assert.match(agents,/if\(agent==='core'\)\{/);
+  assert.match(agents,/const plannerSystem='You are the planning stage of MADSI Core/);
+  assert.match(agents,/const allowedSpecialists=new Set\(Object\.keys\(agentGuidance\)\.filter\(key=>key!=='core'&&key!=='auth'\)\)/);
+  assert.match(agents,/seenSpecialists\.has\(item\.agent\)/);
+  assert.match(agents,/\.slice\(0,3\)/);
+  assert.match(agents,/const synthesisSystem='You are MADSI Core, the central intelligence/);
+  assert.match(agents,/output\.orchestration=\{mode:'delegated'/);
+  assert.match(agents,/output\.specialistResults=specialistResults/);
+});
+
+test('MADSI Core supplies repository and Stripe evidence when relevant specialists are delegated',()=>{
+  assert.match(agents,/needsRepositorySnapshot=delegations\.some\(item=>\['code','audit','repository'\]\.includes\(item\.agent\)\)/);
+  assert.match(agents,/needsStripeEvidence=isOwner&&delegations\.some\(item=>\['business','revenue'\]\.includes\(item\.agent\)\)/);
+  assert.match(agents,/specialistSharedContext=\[\.\.\.specialistEvidence,referenceContext\]/);
+});
