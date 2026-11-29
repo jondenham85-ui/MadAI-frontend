@@ -50,3 +50,9 @@ test('MADSI Core plans, delegates to bounded distinct specialists, and synthesiz
   assert.match(agents,/output\.orchestration=\{mode:'delegated'/);
   assert.match(agents,/output\.specialistResults=specialistResults/);
 });
+
+test('MADSI Core supplies repository and Stripe evidence when relevant specialists are delegated',()=>{
+  assert.match(agents,/needsRepositorySnapshot=delegations\.some\(item=>\['code','audit','repository'\]\.includes\(item\.agent\)\)/);
+  assert.match(agents,/needsStripeEvidence=isOwner&&delegations\.some\(item=>\['business','revenue'\]\.includes\(item\.agent\)\)/);
+  assert.match(agents,/specialistSharedContext=\[\.\.\.specialistEvidence,referenceContext\]/);
+});
