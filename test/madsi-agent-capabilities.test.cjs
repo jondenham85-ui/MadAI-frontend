@@ -78,6 +78,6 @@ test('MADSI calculator evaluates arithmetic deterministically without eval',asyn
   assert.equal(evaluateMathRequest('Calculate (25 + 5) / 2').result,15);
   assert.equal(evaluateMathRequest('Compute 10% of 80'),null);
   assert.equal(evaluateMathRequest('What is 1 / 0'),null);
-  assert.equal(evaluateMathRequest('What is 2 + (3 * 4)'),{expression:'2 + (3 * 4)',result:14,formatted:'14'});
+  assert.deepEqual(evaluateMathRequest('What is 2 + (3 * 4)'),{expression:'2 + (3 * 4)',result:14,formatted:'14'});
   assert.equal(evaluateMathRequest('Tell me about MADSI'),null);
 });
