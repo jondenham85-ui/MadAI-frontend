@@ -1,0 +1,41 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
+const agents=fs.readFileSync(path.join(root,'supabase/functions/madsi-agents/app.mjs'),'utf8');
+const api=fs.readFileSync(path.join(root,'supabase/functions/madsi-api/app.mjs'),'utf8');
+
+test('MADSI specialist registry contains the complete expanded agent roster',()=>{
+  for(const key of ['core','research','code','website','audit','business','revenue','funnel','task','data','creative','video','automation','scheduler','monitoring','integration','repository','auth']){
+    assert.match(agents,new RegExp(key+":\\{name:"));
+  }
+});
+
+test('non-owner accounts are restricted to their own Auth Agent',()=>{
+  assert.match(agents,/if\(!isOwner&&agent!=='auth'\)throw fault\(403/);
+  assert.match(agents,/if\(!isOwner&&stored\.agent!=='auth'\)throw fault\(404/);
+  assert.match(agents,/You are MADSI Auth Agent/);
+});
+
+test('Revenue and Business agents only read Stripe reporting through the owner API',()=>{
+  const start=agents.indexOf('async function readStripeRevenueEvidence');
+  const end=agents.indexOf('async function readKnowledgeContext',start);
+  assert.ok(start>=0&&end>start);
+  const adapter=agents.slice(start,end);
+  assert.match(adapter,/method:'GET'/);
+  assert.doesNotMatch(adapter,/method:'POST'/);
+  assert.match(agents,/READ-ONLY LIVE STRIPE REPORTING/);
+});
+
+test('only Core, Task, Code and Website agents can request existing project builds',()=>{
+  assert.match(agents,/!\['core','task','code','website'\]\.includes\(agent\)/);
+  assert.match(agents,/The requested project does not belong to the authenticated account/);
+});
+
+test('background AI tasks renew their processing lease and stop the heartbeat on completion',()=>{
+  assert.match(api,/const heartbeat=setInterval\(async\(\)=>/);
+  assert.match(api,/lease_expires_at:new Date\(Date\.now\(\)\+120000\)\.toISOString\(\)/);
+  assert.match(api,/\.eq\('execution_request_id',executionKey\)/);
+  assert.match(api,/finally\{\s*clearInterval\(heartbeat\);\s*\}/);
+});

@@ -1,0 +1,51 @@
+/* MADSI mobile navigation and install experience */
+.mad-navigation .mad-business-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: .45rem .9rem;
+  border: 1px solid rgba(25,230,208,.42);
+  border-radius: 9px;
+  background: rgba(25,230,208,.09);
+  color: #aafff4 !important;
+  font-weight: 700;
+}
+.mad-navigation .mad-business-link:hover {
+  background: rgba(25,230,208,.17);
+  border-color: #19e6d0;
+}
+.madsi-install-prompt {
+  position: fixed;
+  z-index: 80;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid rgba(25,230,208,.42);
+  border-radius: 14px;
+  background: rgba(3,27,30,.97);
+  color: #eafffc;
+  box-shadow: 0 18px 60px rgba(0,0,0,.45);
+  backdrop-filter: blur(16px);
+}
+.madsi-install-prompt > div { min-width: 0; flex: 1; }
+.madsi-install-prompt strong { display: block; font-size: .88rem; }
+.madsi-install-prompt p { margin: 3px 0 0; color: #a5c2c2; font-size: .74rem; line-height: 1.45; }
+.madsi-install-prompt .madsi-install-help { margin-top: 8px; color: #c9fff7; }
+.madsi-install-prompt button { flex: 0 0 auto; min-height: 40px; padding: .55rem .8rem; font-size: .75rem; }
+.madsi-install-prompt .madsi-install-dismiss { min-width: 34px; padding: .3rem; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #d7e8e8; box-shadow: none; }
+@media(max-width:700px) {
+  .mad-header .mad-navigation { gap: .55rem; }
+  .mad-header .mad-navigation > a { width: 100%; padding: .65rem .7rem; border-radius: 8px; }
+  .mad-header .mad-navigation > a:hover { background: rgba(25,230,208,.07); }
+  .mad-header .mad-navigation > .mad-business-link { justify-content: flex-start; }
+  .mad-header .mad-navigation > .mad-button { width: 100%; }
+  .madsi-install-prompt { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; gap: 8px; padding: 11px; }
+  .madsi-install-prompt strong { font-size: .8rem; }
+  .madsi-install-prompt p { font-size: .68rem; }
+  .madsi-install-prompt button { font-size: .68rem; padding-inline: .65rem; }
+}
