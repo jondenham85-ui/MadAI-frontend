@@ -41,7 +41,7 @@ export default function AgentCommandCenter() {
       const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
       if (isOwner) await apiRequest('/admin/system');
       const response = await agentRequest<{agents: Registry}>('/registry');
-      const required = isOwner ? ['core','revenue','funnel','task','automation','scheduler','monitoring','integration','repository','auth'] : ['auth'];
+      const required = isOwner ? ['core','research','code','website','audit','business','revenue','funnel','task','data','creative','video','automation','scheduler','monitoring','integration','repository','auth'] : ['auth'];
       if (!response.agents || required.some(key => !response.agents[key] || typeof response.agents[key].name !== 'string' || !Array.isArray(response.agents[key].capabilities))) throw new Error('The MADSI agent registry is incomplete');
       await refresh(); setRegistry(response.agents); setVerified(true);
     } catch (failure) { setError(explain(failure)); }
