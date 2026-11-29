@@ -1,11 +1,19 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
-import { validateShopifyIdToken } from "./shopify-auth.js";
+import { validateShopifyIdToken, isShopifyInvalidIdTokenStatus } from "./shopify-auth.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SHOPIFY_KEY = Deno.env.get("SHOPIFY_API_KEY") || "";
-const SHOPIFY_SECRET = Deno.env.get("SHOPIFY_API_SECRET") || "";
+// Public Shopify app client ID. The client secret remains in Supabase Vault.
+const SHOPIFY_KEY = "7b4d17e22675f2f9c7fb167bd0b955ab";
+let SHOPIFY_SECRET = Deno.env.get("SHOPIFY_API_SECRET") || "";
+async function loadShopifySecret() {
+  if (SHOPIFY_SECRET) return SHOPIFY_SECRET;
+  const { data, error } = await db.rpc("madsi_get_shopify_client_secret");
+  if (error) throw new Error("SHOPIFY_SECRET_LOOKUP");
+  if (typeof data === "string" && data.length >= 16) SHOPIFY_SECRET = data;
+  return SHOPIFY_SECRET;
+}
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const SITE = "https://www.madmadisonai.com";
 const CALLBACK = SUPABASE_URL + "/functions/v1/madsi-shopify/callback";
@@ -18,6 +26,7 @@ const headers = (origin: string | null) => ({
   "cache-control": "no-store",
   "access-control-allow-origin": origin && [SITE, "https://madmadisonai.com"].includes(origin) ? origin : SITE,
   "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-shopify-id-token",
+  "access-control-expose-headers": "X-Shopify-Retry-Invalid-Session-Request",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "vary": "Origin",
 });
@@ -124,6 +133,20 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method !== "GET" && req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
     const ownerId = await requireOwner(req);
+    const credentialBody = req.method === "POST" ? await req.clone().json().catch(() => null) : null;
+    const secret = credentialBody?.client_secret ?? credentialBody?.clientSecret ?? credentialBody?.app_client_secret ?? credentialBody?.appClientSecret ?? credentialBody?.shopify_app_client_secret ?? credentialBody?.shopifyAppClientSecret ?? credentialBody?.shopify_client_secret ?? credentialBody?.shopifyClientSecret ?? credentialBody?.secret ?? (credentialBody && typeof credentialBody === "object" ? Object.entries(credentialBody).find(([key, value]) => /secret/i.test(key) && typeof value === "string")?.[1] : undefined);
+    if (req.method === "POST" && (url.pathname.endsWith("/credentials") || url.pathname.endsWith("/configure") || url.pathname.endsWith("/setup") || url.pathname.endsWith("/save-secret") || url.pathname.endsWith("/save-credentials") || typeof secret === "string")) {
+      if (typeof secret !== "string" || secret.trim().length < 16 || secret.trim().length > 512) {
+        return json(req, { error: "A valid Shopify app client secret is required." }, 400);
+      }
+      const { data, error } = await db.rpc("madsi_store_shopify_client_secret", { p_secret: secret.trim() });
+      if (error || data !== true) return json(req, { error: "MADSI could not securely save the Shopify credentials." }, 503);
+      SHOPIFY_SECRET = secret.trim();
+      return json(req, { saved: true, message: "Shopify credentials saved securely." });
+    }
+    try { await loadShopifySecret(); } catch {
+      return json(req, { error: "Shopify app client secret is not configured in secure storage.", code: "SHOPIFY_SETUP_REQUIRED" }, 503);
+    }
     if (url.pathname.endsWith("/connect") && req.method === "POST") {
       if (!SHOPIFY_KEY || !SHOPIFY_SECRET) return json(req, { error: "Shopify app credentials are not configured in Supabase secrets.", code: "SHOPIFY_SETUP_REQUIRED" }, 503);
       const idToken = req.headers.get("x-shopify-id-token") || "";
@@ -158,11 +181,25 @@ Deno.serve(async (req: Request) => {
         cache: "no-store",
       });
       const token = await exchange.json().catch(() => null);
+      // Shopify returns 400 for an expired/invalid short-lived ID token.
+      // Signal App Bridge to mint a fresh token and retry this request once.
+      if (isShopifyInvalidIdTokenStatus(exchange.status)) {
+        return new Response(JSON.stringify({
+          error: "The Shopify session token expired. Refreshing the session; retry the connection.",
+          code: "SHOPIFY_SESSION_RETRY",
+        }), {
+          status: 401,
+          headers: {
+            ...headers(req.headers.get("origin")),
+            "X-Shopify-Retry-Invalid-Session-Request": "1",
+          },
+        });
+      }
       if (!exchange.ok || typeof token?.access_token !== "string" ||
           typeof token?.refresh_token !== "string" ||
           !Number.isFinite(token?.expires_in) ||
           !Number.isFinite(token?.refresh_token_expires_in)) {
-        return json(req, { error: "Shopify could not issue an expiring offline access token. Reopen MADSi in Shopify Admin and retry.", code: "SHOPIFY_TOKEN_EXCHANGE_FAILED" }, 502);
+        return json(req, { error: "Shopify could not issue an expiring offline access token. Check the app credentials and configured scopes, then retry.", code: "SHOPIFY_TOKEN_EXCHANGE_FAILED" }, 502);
       }
       const shopData = await shopifyGraphql(shop, token.access_token, "query { shop { name myshopifyDomain } }");
       if (shopData?.shop?.myshopifyDomain !== shop) {
