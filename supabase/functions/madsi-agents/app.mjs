@@ -385,8 +385,8 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         if(req.method==='GET'&&!action)return reply(200,{automation});
       }
       if(req.method==='GET'&&path==='/runs'){
-        const agentFilter=isOwner?'':'&title=like.*%5BMADSI_AGENT%3Aauth%5D*';
-        const rows=await db('directives?user_id=eq.'+encodeURIComponent(userId)+'&title=like.*%5BMADSI_AGENT%3A*'+agentFilter+'&select=id,user_id,title,description,status,result,created_at,updated_at&order=created_at.desc&limit=50');
+        const titleFilter=isOwner?'&title=like.*%5BMADSI_AGENT%3A*':'&title=like.*%5BMADSI_AGENT%3Aauth%5D*';
+        const rows=await db('directives?user_id=eq.'+encodeURIComponent(userId)+titleFilter+'&select=id,user_id,title,description,status,result,created_at,updated_at&order=created_at.desc&limit=50');
         return reply(200,{runs:(rows||[]).map(publicRun)});
       }
       if(req.method==='POST'&&path==='/runs'){
