@@ -100,7 +100,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         cache:'no-store'
       });
     }catch{
-      return {status:'unavailable',reason:'The read-only Stripe reporting endpoint could not be be reached.'};
+      return {status:'unavailable',reason:'The read-only Stripe reporting endpoint could not be reached.'};
     }
     const data=await response.json().catch(()=>({}));
     if(!response.ok)return {status:'unavailable',httpStatus:response.status,reason:response.status===403?'Owner permission is required for Stripe reporting.':'The Stripe reporting endpoint did not return verified financial data.'};
