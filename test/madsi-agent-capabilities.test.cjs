@@ -71,3 +71,13 @@ test('repository snapshot file reads are concurrent and individually bounded',()
   assert.match(agents,/Promise\.all\(selected\.map\(async path/);
   assert.match(agents,/AbortSignal\.timeout\(6000\)/);
 });
+
+test('MADSI calculator evaluates arithmetic deterministically without eval',async()=>{
+  const {evaluateMathRequest}=await import('../supabase/functions/madsi-agents/calculator.mjs');
+  assert.deepEqual(evaluateMathRequest('What is 12 times 14?'),{expression:'12 * 14',result:168,formatted:'168'});
+  assert.equal(evaluateMathRequest('Calculate (25 + 5) / 2').result,15);
+  assert.equal(evaluateMathRequest('Compute 10% of 80'),null);
+  assert.equal(evaluateMathRequest('What is 1 / 0'),null);
+  assert.equal(evaluateMathRequest('What is 2 + (3 * 4)'),{expression:'2 + (3 * 4)',result:14,formatted:'14'});
+  assert.equal(evaluateMathRequest('Tell me about MADSI'),null);
+});
