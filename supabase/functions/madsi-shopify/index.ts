@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import { validateShopifyIdToken, isShopifyInvalidIdTokenStatus } from "./shopify-auth.js";
+import { cjQuery, makeCjTransport, sourceCjProducts } from "./cj-sourcing.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -20,6 +21,7 @@ const CALLBACK = SUPABASE_URL + "/functions/v1/madsi-shopify/callback";
 const API_VERSION = "2026-10";
 const DEFAULT_SHOP = "uunwqe-eu.myshopify.com";
 const SCOPES = ["read_products", "write_products", "read_inventory", "read_orders", "read_locations"];
+let cjScanRunning = false;
 
 const headers = (origin: string | null) => ({
   "content-type": "application/json",
@@ -133,6 +135,22 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method !== "GET" && req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
     const ownerId = await requireOwner(req);
+    if (url.pathname.endsWith("/supplier-scan") && req.method === "POST") {
+      const input = await req.json().catch(() => null);
+      const query = cjQuery(input?.mode, input?.zip);
+      if (!query) return json(req, { error: "Select a sourcing mode and enter a five-digit U.S. ZIP code." }, 400);
+      const token = Deno.env.get("CJ_ACCESS_TOKEN");
+      if (!token) return json(req, { error: "CJ's catalog access is not configured in MADSI yet.", code: "CJ_SETUP_REQUIRED" }, 503);
+      if (cjScanRunning) return json(req, { error: "A CJ scan is already running. Wait for it to finish." }, 429);
+      cjScanRunning = true;
+      try {
+        return json(req, await sourceCjProducts(query, makeCjTransport(token)));
+      } catch {
+        return json(req, { error: "CJ could not complete the scan. Check catalog access or API points before trying again.", code: "CJ_SCAN_FAILED" }, 502);
+      } finally {
+        cjScanRunning = false;
+      }
+    }
     const credentialBody = req.method === "POST" ? await req.clone().json().catch(() => null) : null;
     const secret = credentialBody?.client_secret ?? credentialBody?.clientSecret ?? credentialBody?.app_client_secret ?? credentialBody?.appClientSecret ?? credentialBody?.shopify_app_client_secret ?? credentialBody?.shopifyAppClientSecret ?? credentialBody?.shopify_client_secret ?? credentialBody?.shopifyClientSecret ?? credentialBody?.secret ?? (credentialBody && typeof credentialBody === "object" ? Object.entries(credentialBody).find(([key, value]) => /secret/i.test(key) && typeof value === "string")?.[1] : undefined);
     if (req.method === "POST" && (url.pathname.endsWith("/credentials") || url.pathname.endsWith("/configure") || url.pathname.endsWith("/setup") || url.pathname.endsWith("/save-secret") || url.pathname.endsWith("/save-credentials") || typeof secret === "string")) {
