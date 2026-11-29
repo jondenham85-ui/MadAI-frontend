@@ -4,12 +4,20 @@ const {
   parseCheckoutIntent,
   buildSignupUrl,
   buildPricingCheckoutUrl,
+  buildPostSignupUrl,
   buildAuthSwitchUrl,
 } = require('../lib/billingCheckout');
 
 test('preserves a monthly plan through account creation', () => {
   assert.deepEqual(parseCheckoutIntent('?plan=chat&interval=month'), { plan: 'chat', interval: 'month' });
   assert.equal(buildSignupUrl('chat', 'month'), '/signup?plan=chat&interval=month');
+});
+
+test('returns a new customer to the selected paid checkout after signup', () => {
+  assert.equal(buildPostSignupUrl('?plan=chat&interval=month'), '/pricing?checkout=chat&interval=month');
+  assert.equal(buildPostSignupUrl('?plan=premium&interval=year'), '/pricing?checkout=premium&interval=year');
+  assert.equal(buildPostSignupUrl('?plan=free&interval=month'), '/');
+  assert.equal(buildPostSignupUrl(''), '/');
 });
 
 test('preserves annual plan intent through signup and sign-in', () => {
