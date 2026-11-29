@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
-import { buildPostSignupUrl } from "@/lib/billingCheckout";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -39,8 +38,7 @@ export default function SignupForm() {
       const result = await register(safeName, safeEmail, safePassword);
 
       if (result?.user) {
-        router.push(buildPostSignupUrl(window.location.search));
-        return;
+        router.push("/");
         return;
       }
 
