@@ -13,6 +13,8 @@ export async function askAI({getEnv,fetchImpl=fetch,...input}){
   if(token.split('.').length!==3||token.split('.').some(part=>!part))fail(401,'Agent inference authorization is incomplete',{code:'MADSI_INFERENCE_AUTH_REQUIRED'});
   if(typeof input.prompt!=='string'||!input.prompt.trim())fail(400,'Agent directive is empty',{code:'MADSI_AGENT_PROMPT_INVALID'});
   if(input.prompt.length>16000)fail(400,'Agent request exceeds the shared MADSI Core prompt limit',{code:'MADSI_AGENT_PROMPT_TOO_LARGE',promptChars:input.prompt.length,maxPromptChars:16000});
+  const requestTimeoutMs=Number.isFinite(input.requestTimeoutMs)?Math.max(5000,Math.min(110000,Math.trunc(input.requestTimeoutMs))):110000;
+  const maxWaitMs=Number.isFinite(input.maxWaitMs)?Math.max(5000,Math.min(190000,Math.trunc(input.maxWaitMs))):190000;
   const requestKey=crypto.randomUUID();
   const startedAt=Date.now();
   let response;
@@ -21,7 +23,7 @@ export async function askAI({getEnv,fetchImpl=fetch,...input}){
       method:'POST',
       headers:{'Content-Type':'application/json','apikey':apiKey,'Authorization':authorization,'Idempotency-Key':requestKey,'Accept':'application/json'},
       body:JSON.stringify({prompt:input.prompt,build:false}),
-      signal:AbortSignal.timeout(110000),
+      signal:AbortSignal.timeout(requestTimeoutMs),
       cache:'no-store'
     });
   }catch(error){
@@ -40,7 +42,7 @@ export async function askAI({getEnv,fetchImpl=fetch,...input}){
   }
   if(response.status===202&&typeof data?.job?.id==='string'){
     const jobId=data.job.id;
-    const deadline=Date.now()+190000;
+    const deadline=Date.now()+maxWaitMs;
     let completed=false;
     while(Date.now()<deadline){
       let poll;
