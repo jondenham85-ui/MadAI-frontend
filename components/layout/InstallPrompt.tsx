@@ -8,6 +8,7 @@ export default function InstallPrompt() {
   const [ios, setIos] = useState(false);
   const [standalone, setStandalone] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     const ua = window.navigator.userAgent;
@@ -40,7 +41,7 @@ export default function InstallPrompt() {
     setInstallEvent(null);
   }
 
-  if (standalone) return null;
+  if (standalone || dismissed) return null;
   if (!ios && !installEvent) return null;
 
   return (
@@ -51,7 +52,7 @@ export default function InstallPrompt() {
         {showHelp && <p className="madsi-install-help">{ios ? 'Tap Share in Safari, then choose “Add to Home Screen”.' : 'Open your browser menu and choose “Install app” or “Add to Home Screen”.'}</p>}
       </div>
       <button type="button" onClick={() => void install()}>{installEvent ? 'Install MADSI' : 'How to add'}</button>
-      {showHelp && <button type="button" className="madsi-install-dismiss" onClick={() => setShowHelp(false)} aria-label="Close installation help">×</button>}
+      <button type="button" className="madsi-install-dismiss" onClick={() => setDismissed(true)} aria-label="Dismiss installation prompt">×</button>
     </aside>
   );
 }
