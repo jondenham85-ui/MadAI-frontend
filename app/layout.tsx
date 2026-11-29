@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import './design.css';
 import './nexus.css';
+import './mobile-navigation.css';
 import { UserProvider } from '@/context/UserContext';
 import InstallPrompt from '@/components/layout/InstallPrompt';
 
