@@ -76,7 +76,7 @@ test('MADSI calculator evaluates arithmetic deterministically without eval',asyn
   const {evaluateMathRequest}=await import('../supabase/functions/madsi-agents/calculator.mjs');
   assert.deepEqual(evaluateMathRequest('What is 12 times 14?'),{expression:'12 * 14',result:168,formatted:'168'});
   assert.equal(evaluateMathRequest('Calculate (25 + 5) / 2').result,15);
-  assert.equal(evaluateMathRequest('Compute 10% of 80'),null);
+  assert.deepEqual(evaluateMathRequest('Compute 10% of 80'),{expression:'(10/100)*80',result:8,formatted:'8'});
   assert.equal(evaluateMathRequest('What is 1 / 0'),null);
   assert.deepEqual(evaluateMathRequest('What is 2 + (3 * 4)'),{expression:'2 + (3 * 4)',result:14,formatted:'14'});
   assert.equal(evaluateMathRequest('Tell me about MADSI'),null);
