@@ -38,7 +38,7 @@ export default function AgentCommandCenter() {
   const connect = useCallback(async () => {
     setVerified(false); setError(''); setBusy(true);
     try {
-      const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
+      const isOwner = user?.role === 'OWNER';
       if (isOwner) await apiRequest('/admin/system');
       const response = await agentRequest<{agents: Registry}>('/registry');
       const required = isOwner ? ['core','research','code','website','audit','business','revenue','funnel','task','data','creative','video','automation','scheduler','monitoring','integration','repository','auth'] : ['auth'];
@@ -49,7 +49,7 @@ export default function AgentCommandCenter() {
   }, [refresh, user?.role]);
   useEffect(() => {
     setVerified(false); setRegistry({}); setRuns([]); setDetail(null);
-    if (user) { setAgent(user.role === 'OWNER' || user.role === 'ADMIN' ? 'core' : 'auth'); void connect(); }
+    if (user) { setAgent(user.role === 'OWNER' ? 'core' : 'auth'); void connect(); }
   }, [user?.id, user?.role, connect]);
   useEffect(() => {
     if (!verified || !detail || !['PENDING','QUEUED','RUNNING'].includes(detail.run.status)) return;
