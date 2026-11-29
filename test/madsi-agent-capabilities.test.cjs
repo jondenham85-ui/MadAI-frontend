@@ -5,6 +5,7 @@ const path=require('node:path');
 const root=path.join(__dirname,'..');
 const agents=fs.readFileSync(path.join(root,'supabase/functions/madsi-agents/app.mjs'),'utf8');
 const api=fs.readFileSync(path.join(root,'supabase/functions/madsi-api/app.mjs'),'utf8');
+const ai=fs.readFileSync(path.join(root,'supabase/functions/madsi-agents/ai.mjs'),'utf8');
 
 test('MADSI specialist registry contains the complete expanded agent roster',()=>{
   for(const key of ['core','research','code','website','audit','business','revenue','funnel','task','data','creative','video','automation','scheduler','monitoring','integration','repository','auth']){
@@ -55,4 +56,18 @@ test('MADSI Core supplies repository and Stripe evidence when relevant specialis
   assert.match(agents,/needsRepositorySnapshot=delegations\.some\(item=>\['code','audit','repository'\]\.includes\(item\.agent\)\)/);
   assert.match(agents,/needsStripeEvidence=isOwner&&delegations\.some\(item=>\['business','revenue'\]\.includes\(item\.agent\)\)/);
   assert.match(agents,/specialistSharedContext=\[\.\.\.specialistEvidence,referenceContext\]/);
+});
+
+test('MADSI Core bounds each inference stage to fit Supabase Edge Function runtime limits',()=>{
+  assert.match(agents,/coreInferenceBudget=\{requestTimeoutMs:30000,maxWaitMs:30000\}/);
+  assert.match(agents,/authorization,\.\.\.coreInferenceBudget/);
+  assert.match(ai,/input\.requestTimeoutMs/);
+  assert.match(ai,/input\.maxWaitMs/);
+  assert.match(ai,/AbortSignal\.timeout\(requestTimeoutMs\)/);
+  assert.match(ai,/Date\.now\(\)\+maxWaitMs/);
+});
+
+test('repository snapshot file reads are concurrent and individually bounded',()=>{
+  assert.match(agents,/Promise\.all\(selected\.map\(async path/);
+  assert.match(agents,/AbortSignal\.timeout\(6000\)/);
 });
