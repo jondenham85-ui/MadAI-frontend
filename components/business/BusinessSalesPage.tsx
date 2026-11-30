@@ -1,5 +1,7 @@
 'use client';
 
+import { useUser } from '@/context/UserContext';
+
 const plans = [
   {
     id: 'business_team',
@@ -24,6 +26,9 @@ const plans = [
 ];
 
 export default function BusinessSalesPage() {
+  const { user, loading } = useUser();
+  const checkoutHref = (plan: string) => loading ? '/pricing' : user ? `/pricing?checkout=${plan}&interval=month` : `/signup?plan=${plan}&interval=month`;
+  const checkoutLabel = loading ? 'View plan options' : user ? 'Continue to checkout' : 'Create account and continue';
   return (
     <main className="min-h-screen bg-[#031b1e] px-4 py-12 text-cyan-50 sm:px-6 lg:py-20">
       <div className="mx-auto max-w-6xl">
@@ -34,7 +39,7 @@ export default function BusinessSalesPage() {
             Bring research, planning, writing, coding, website creation and repeatable workflows into one AI workspace—with specialist agents ready to help.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="/signup?plan=business_team&interval=month" className="rounded-xl bg-teal-300 px-6 py-3 font-semibold text-slate-950 transition hover:bg-teal-200">Start Business Team · $99/mo</a>
+            <a href={checkoutHref("business_team")} className="rounded-xl bg-teal-300 px-6 py-3 font-semibold text-slate-950 transition hover:bg-teal-200">{loading ? "Loading…" : user ? "Continue with Business Team · $99/mo" : "Start Business Team · $99/mo"}</a>
             <a href="/pricing" className="rounded-xl border border-cyan-800 px-6 py-3 font-semibold text-cyan-100 transition hover:bg-cyan-950">Compare all plans</a>
           </div>
           <p className="mt-3 text-xs text-slate-400">Secure checkout through Stripe. Applicable sales tax is calculated at checkout where MADSI is registered to collect it.</p>
@@ -51,7 +56,7 @@ export default function BusinessSalesPage() {
               <ul className="mt-6 space-y-3 text-sm text-slate-200">
                 {plan.features.map((feature) => <li key={feature} className="flex gap-3"><span className="text-teal-300" aria-hidden="true">✓</span><span>{feature}</span></li>)}
               </ul>
-              <a href={`/signup?plan=${plan.id}&interval=month`} className={plan.featured ? 'mt-8 block rounded-xl bg-teal-300 px-5 py-3 text-center font-semibold text-slate-950 hover:bg-teal-200' : 'mt-8 block rounded-xl border border-cyan-700 px-5 py-3 text-center font-semibold text-cyan-50 hover:bg-cyan-950'}>Choose {plan.name}</a>
+              <a href={checkoutHref(plan.id)} className={plan.featured ? 'mt-8 block rounded-xl bg-teal-300 px-5 py-3 text-center font-semibold text-slate-950 hover:bg-teal-200' : 'mt-8 block rounded-xl border border-cyan-700 px-5 py-3 text-center font-semibold text-cyan-50 hover:bg-cyan-950'}>{checkoutLabel} · {plan.name}</a>
             </article>
           ))}
         </section>
