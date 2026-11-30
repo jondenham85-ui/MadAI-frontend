@@ -4,6 +4,7 @@ const {
   parseCheckoutIntent,
   buildSignupUrl,
   buildPricingCheckoutUrl,
+  buildEmailConfirmationUrl,
   buildAuthSwitchUrl,
 } = require('../lib/billingCheckout');
 
@@ -16,6 +17,13 @@ test('preserves annual plan intent through signup and sign-in', () => {
   assert.equal(buildSignupUrl('premium', 'year'), '/signup?plan=premium&interval=year');
   assert.equal(buildAuthSwitchUrl('/login', '?plan=premium&interval=year'), '/login?plan=premium&interval=year');
   assert.equal(buildPricingCheckoutUrl('premium', 'year'), '/pricing?checkout=premium&interval=year');
+});
+
+test('email confirmation returns customers to login with the selected plan', () => {
+  assert.equal(buildEmailConfirmationUrl('https://www.madmadisonai.com', '?plan=business_team&interval=year'), 'https://www.madmadisonai.com/login?plan=business_team&interval=year');
+  assert.equal(buildEmailConfirmationUrl('https://www.madmadisonai.com', ''), 'https://www.madmadisonai.com/login');
+  assert.equal(buildEmailConfirmationUrl('javascript:alert(1)', '?plan=premium&interval=year'), '');
+  assert.equal(buildEmailConfirmationUrl('https://www.madmadisonai.com', '?plan=free&interval=month'), 'https://www.madmadisonai.com/login');
 });
 
 test('supports every paid tier and rejects invalid plan or interval values', () => {

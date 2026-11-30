@@ -125,10 +125,10 @@ export async function login(email: string, password: string) {
     return { success: true, user };
   } catch (error) { if (isAuthError(error)) throw new ApiError(error.status, { error: error.message }); throw error; }
 }
-export async function signup(name: string, email: string, password: string) {
+export async function signup(name: string, email: string, password: string, emailRedirectTo?: string) {
   const auth = await authClient();
   try {
-    const session = await auth.signUpWithPassword(name, email, password);
+    const session = await auth.signUpWithPassword(name, email, password, emailRedirectTo);
     if (!session) throw new ApiError(202, { error: 'Your account was created. Check your email and confirm your address before signing in.' });
     const user = await getCurrentUser();
     if (!user) { auth.clearSession(); throw new ApiError(403, { error: 'Your account was created, but its profile is not ready yet. Please try signing in shortly.' }); }
