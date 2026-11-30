@@ -141,7 +141,7 @@ export default function CreativeStudioPage() {
       return;
     }
     const stream = canvas.captureStream(24);
-    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+    const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
     if (!mime) { setError('This browser does not support WebM video export. Try current Chrome or Edge.'); stream.getTracks().forEach(track => track.stop()); return; }
 
     chunksRef.current = [];
@@ -154,7 +154,7 @@ export default function CreativeStudioPage() {
       const blob = new Blob(chunksRef.current, { type: mime });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
-      setStatus('Video ready — ' + (blob.size / 1_000_000).toFixed(1) + ' MB');
+      setStatus('Video ready (' + (mime.includes('mp4') ? 'MP4' : 'WebM') + ') — ' + (blob.size / 1_000_000).toFixed(1) + ' MB');
       setRecording(false);
     };
 
@@ -199,8 +199,8 @@ export default function CreativeStudioPage() {
         <button type="button" onClick={() => void createVideo()} disabled={recording}>{recording ? 'Rendering…' : 'Create my 15-second video'}</button>
         <p role="status" aria-live="polite" className="text-sm text-cyan-200">{status}</p>
         {error && <p role="alert" className="mad-error">{error}</p>}
-        {downloadUrl && <a className="mad-button inline-block" href={downloadUrl} download="madsi-starter-kit-promo.webm">Download promotional video</a>}
-        <p className="text-xs text-slate-400">Export format: WebM, vertical 720 × 1280. This first in-house version renders animated text and branding; it does not synthesize AI footage, voiceover, or music.</p>
+        {downloadUrl && <a className="mad-button inline-block" href={downloadUrl} download={'madsi-starter-kit-promo.' + (downloadUrl && status.includes('(MP4)') ? 'mp4' : 'webm')}>Download promotional video</a>}
+        <p className="text-xs text-slate-400">Export format: MP4 when supported by your browser, otherwise WebM; vertical 720 × 1280. This first in-house version renders animated text and branding; it does not synthesize AI footage, voiceover, or music.</p>
       </div>
       <div className="space-y-3">
         <h2 className="text-xl">Video preview</h2>
