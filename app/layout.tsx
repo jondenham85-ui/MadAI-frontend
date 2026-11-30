@@ -15,7 +15,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.madmadisonai.com'),
+  metadataBase:new URL('https://www.madmadisonai.com'),
   title: { default: 'MADSI — AI Workspace for Chat, Tasks & Creation', template: '%s | MADSI' },
   description: 'Meet MADSI, your connected AI workspace for intelligent conversations, task workflows, and creating websites, code, and projects. Start free.',
   applicationName: 'MADSI',
