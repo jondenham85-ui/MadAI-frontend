@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import NexusWorkspace from '@/components/layout/NexusWorkspace';
+import BusinessSalesPage from '@/components/business/BusinessSalesPage';
 import CjSourcingPanel from '@/components/shopify/CjSourcingPanel';
 import { useUser } from '@/context/UserContext';
 import { getAccessToken } from '@/lib/supabase';
-import { businessLoginUrl, connectWithShopifySession, loadAppBridge, type ShopifyBridge } from '@/lib/shopify-embedded.mjs';
+import { connectWithShopifySession, loadAppBridge, type ShopifyBridge } from '@/lib/shopify-embedded.mjs';
 
 const SHOPIFY_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-shopify';
 const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
@@ -16,7 +16,6 @@ type Product = { id: string; title: string; status: string; vendor: string; tota
 type Order = { id: string; name: string; createdAt: string; displayFinancialStatus: string; displayFulfillmentStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } };
 export default function BusinessPage() {
  const { user, loading } = useUser();
- const router = useRouter();
  const [connection,setConnection] = useState<Connection|null>(null);
  const [products,setProducts] = useState<Product[]>([]);
  const [orders,setOrders] = useState<Order[]>([]);
@@ -54,7 +53,6 @@ export default function BusinessPage() {
    setOrders(Array.isArray(o.orders)?o.orders:[]);
   }
  },[request]);
- useEffect(()=>{if(!loading&&!user)router.replace(businessLoginUrl(window.location.search,window.self!==window.top));},[loading,user,router]);
  useEffect(()=>{
   const inFrame=window.self!==window.top;
   setEmbedded(inFrame);
@@ -90,8 +88,8 @@ export default function BusinessPage() {
   }catch(e){setError(e instanceof Error?e.message:'Could not connect to Shopify.');}
   finally{setBusy(false);}
  }
- if(loading||!user)return <main className="p-8 text-cyan-100">Checking your MADSI account…</main>;
- if(!owner)return <NexusWorkspace><section className="mx-auto max-w-3xl rounded-2xl border border-cyan-900 bg-slate-950 p-6 text-cyan-100"><h1 className="text-2xl font-semibold">Owner access required</h1><p className="mt-2 text-slate-300">Store connections and order data are restricted to MADSI owners.</p></section></NexusWorkspace>;
+ if(loading)return <main className="p-8 text-cyan-100">Loading MADSI Business…</main>;
+ if(!owner)return <BusinessSalesPage />;
  return <NexusWorkspace><section className="mx-auto max-w-6xl space-y-6 text-cyan-50">
   <header className="rounded-2xl border border-cyan-900/70 bg-gradient-to-br from-slate-950 to-teal-950/40 p-6 sm:p-8"><p className="text-xs font-semibold tracking-[.25em] text-teal-300">MADSI / BUSINESS CONTROL</p><div className="mt-3 flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-3xl font-bold sm:text-4xl">Business center</h1><p className="mt-2 max-w-2xl text-slate-300">Connect MAD Warehouse so MADSI can monitor your catalog, inventory, and orders from one workspace.</p></div><span className="rounded-full border border-cyan-700 px-3 py-1 text-xs">{connection?'SHOPIFY CONNECTED':reauthorizationRequired?'REAUTHORIZATION REQUIRED':'AWAITING CONNECTION'}</span></div></header>
   {IS_PREVIEW&&<p role="status" className="rounded-xl border border-amber-800 bg-amber-950/40 p-4 text-amber-200">Preview mode: live Shopify data and store changes are disabled. The production store is protected.</p>}
