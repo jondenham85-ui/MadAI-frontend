@@ -25,7 +25,6 @@ export default function BusinessPage() {
  const [bridge,setBridge] = useState<ShopifyBridge|null>(null);
  const [embedded,setEmbedded] = useState(false);
  const [bridgeError,setBridgeError] = useState('');
- const bridgeReady=Boolean(bridge);
  const [reauthorizationRequired,setReauthorizationRequired] = useState(false);
  const [tab,setTab] = useState<'products'|'orders'>('products');
  const owner = user?.role === 'OWNER' || user?.role === 'ADMIN';
@@ -72,11 +71,9 @@ export default function BusinessPage() {
  },[owner]); 
  useEffect(()=>{
   if(IS_PREVIEW||!owner)return;
-  let active=true;
   const inFrame=window.self!==window.top;
   setEmbedded(inFrame);
   if(inFrame) void initializeBridge().catch(()=>{});
-  return ()=>{active=false;};
  },[owner,initializeBridge]);
  useEffect(()=>{
   const status=new URLSearchParams(window.location.search).get('shopify');
