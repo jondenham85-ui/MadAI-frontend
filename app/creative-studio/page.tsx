@@ -121,6 +121,11 @@ export default function CreativeStudioPage() {
   const [error, setError] = useState('');
 
   useEffect(() => () => { if (downloadUrl) URL.revokeObjectURL(downloadUrl); }, [downloadUrl]);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (ctx) drawScene(ctx, scenes[0], 0, 0.5, 0.25);
+  }, [scenes]);
 
   function updateScene(index: number, field: keyof Scene, value: string) {
     setScenes(current => current.map((scene, i) => i === index ? { ...scene, [field]: value } : scene));
@@ -164,7 +169,7 @@ export default function CreativeStudioPage() {
       const index = Math.min(3, Math.floor(elapsed / (DURATION / 4)));
       const sceneProgress = (elapsed - index * (DURATION / 4)) / (DURATION / 4);
       drawScene(ctx, scenes[index], index, sceneProgress, elapsed / DURATION);
-      setStatus('Rendering video… ' + Math.round(elapsed / DURATION * 100) + '%');
+      if (Math.floor(elapsed) !== Math.floor(Math.max(0, elapsed - 1 / 24))) setStatus('Rendering video… ' + Math.round(elapsed / DURATION * 100) + '%');
       if (elapsed < DURATION && recorder.state === 'recording') requestAnimationFrame(frame);
       else if (recorder.state === 'recording') recorder.stop();
     };
