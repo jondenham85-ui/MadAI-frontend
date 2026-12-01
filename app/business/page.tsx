@@ -11,6 +11,11 @@ const SHOPIFY_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi
 const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
 const IS_PREVIEW = process.env.NEXT_PUBLIC_MADSI_PREVIEW_MODE === 'true';
 const SHOPIFY_ADMIN_URL = 'https://admin.shopify.com/store/uunwqe-eu/apps';
+function hasShopifyLaunchContext() {
+ const params = new URLSearchParams(window.location.search);
+ return params.get('embedded') === '1' && Boolean(params.get('host')) && Boolean(params.get('shop'));
+}
+function isShopifyContext() { return window.self !== window.top || hasShopifyLaunchContext(); }
 type Connection = { shop_domain: string; shop_name: string | null; granted_scopes: string[]; status: string; last_verified_at: string | null };
 type Product = { id: string; title: string; status: string; vendor: string; totalInventory: number; variants?: { nodes: { title: string; price: string; inventoryQuantity: number }[] } };
 type Order = { id: string; name: string; createdAt: string; displayFinancialStatus: string; displayFulfillmentStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } };
@@ -33,8 +38,8 @@ export default function BusinessPage() {
   // Shopify's embedded Business Center must authenticate the MADSI owner
   // before showing store controls. Preserve Shopify's iframe context so the
   // sign-in form can return to this exact embedded page after login.
-  if(loading||user||window.self===window.top)return;
-  window.location.replace(businessLoginUrl(window.location.search,true));
+  if(loading||user)return;
+  window.location.replace(businessLoginUrl(window.location.search,isShopifyContext()));
  },[loading,user]);
  const request = useCallback(async (path:string, method:'GET'|'POST'='GET', shopifyIdToken?:string) => {
   if(IS_PREVIEW) return path==='/status' ? {connected:false,connection:null,preview:true} : {error:'Shopify operations are disabled in preview.'};
@@ -63,9 +68,9 @@ export default function BusinessPage() {
  const initializeBridge=useCallback(async()=>{
   if(IS_PREVIEW) throw new Error('Live Shopify connection is disabled in this preview.');
   if(!owner) throw new Error('Only a MADSI owner or admin can reconnect the store.');
-  const inFrame=window.self!==window.top;
-  setEmbedded(inFrame);
-  if(!inFrame) throw new Error('MADSI is open outside the Shopify embedded app. Open MADSI from Shopify Admin → Apps, then retry.');
+  const inShopify=isShopifyContext();
+  setEmbedded(inShopify);
+  if(!inShopify) throw new Error('MADSI is open outside the Shopify app context. Launch it from Shopify Admin → Apps, then retry.');
   setBridgeError('');
   try{
    const app=await loadAppBridge(SHOPIFY_API_KEY,document,window);
@@ -79,9 +84,9 @@ export default function BusinessPage() {
  },[owner]); 
  useEffect(()=>{
   if(IS_PREVIEW||!owner)return;
-  const inFrame=window.self!==window.top;
-  setEmbedded(inFrame);
-  if(inFrame) void initializeBridge().catch(()=>{});
+  const inShopify=isShopifyContext();
+  setEmbedded(inShopify);
+  if(inShopify) void initializeBridge().catch(()=>{});
  },[owner,initializeBridge]);
  useEffect(()=>{
   const status=new URLSearchParams(window.location.search).get('shopify');
