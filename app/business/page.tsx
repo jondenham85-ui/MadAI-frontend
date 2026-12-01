@@ -5,7 +5,7 @@ import BusinessSalesPage from '@/components/business/BusinessSalesPage';
 import CjSourcingPanel from '@/components/shopify/CjSourcingPanel';
 import { useUser } from '@/context/UserContext';
 import { getAccessToken } from '@/lib/supabase';
-import { connectWithShopifySession, loadAppBridge, type ShopifyBridge } from '@/lib/shopify-embedded.mjs';
+import { businessLoginUrl, connectWithShopifySession, loadAppBridge, type ShopifyBridge } from '@/lib/shopify-embedded.mjs';
 
 const SHOPIFY_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-shopify';
 const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
@@ -29,6 +29,13 @@ export default function BusinessPage() {
  const [autoReconnectStarted,setAutoReconnectStarted] = useState(false);
  const [tab,setTab] = useState<'products'|'orders'>('products');
  const owner = user?.role === 'OWNER' || user?.role === 'ADMIN';
+ useEffect(()=>{
+  // Shopify's embedded Business Center must authenticate the MADSI owner
+  // before showing store controls. Preserve Shopify's iframe context so the
+  // sign-in form can return to this exact embedded page after login.
+  if(loading||user||window.self===window.top)return;
+  window.location.replace(businessLoginUrl(window.location.search,true));
+ },[loading,user]);
  const request = useCallback(async (path:string, method:'GET'|'POST'='GET', shopifyIdToken?:string) => {
   if(IS_PREVIEW) return path==='/status' ? {connected:false,connection:null,preview:true} : {error:'Shopify operations are disabled in preview.'};
   const token=await getAccessToken();
