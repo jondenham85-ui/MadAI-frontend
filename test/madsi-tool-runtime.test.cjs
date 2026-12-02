@@ -1,11 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCapabilityRuntime, createRepositorySnapshotAdapter, validateCapabilityInput } = await import('../lib/madsi-tool-runtime.mjs');
+const runtimeModule = import('../lib/madsi-tool-runtime.mjs');
 
 const validInput = { repository: 'jondenham85-ui/MadAI-frontend', ref: 'main' };
 const owner = { role: 'OWNER', scopes: ['repository:read'], userId: 'owner-1' };
 
-test('repository snapshot schema rejects unknown properties and alternate targets', () => {
+test('repository snapshot schema rejects unknown properties and alternate targets', async () => {
+  const { validateCapabilityInput } = await runtimeModule;
   assert.deepEqual(validateCapabilityInput('tool.repository.snapshot', validInput), { valid: true });
   assert.equal(validateCapabilityInput('tool.repository.snapshot', { ...validInput, url: 'https://evil.example' }).valid, false);
   assert.equal(validateCapabilityInput('tool.repository.snapshot', { repository: 'someone/else', ref: 'main' }).valid, false);
@@ -13,6 +14,7 @@ test('repository snapshot schema rejects unknown properties and alternate target
 });
 
 test('runtime fails closed for non-owner and missing scope', async () => {
+  const { createCapabilityRuntime } = await runtimeModule;
   const execute = createCapabilityRuntime({ adapters: { 'tool.repository.snapshot': async () => ({ fileCount: 1 }) } });
   const nonOwner = await execute({ capabilityId: 'tool.repository.snapshot', input: validInput, context: { role: 'USER', scopes: ['repository:read'] } });
   const noScope = await execute({ capabilityId: 'tool.repository.snapshot', input: validInput, context: { role: 'OWNER', scopes: [] } });
@@ -23,6 +25,7 @@ test('runtime fails closed for non-owner and missing scope', async () => {
 });
 
 test('runtime returns a bounded execution receipt after a read-only adapter succeeds', async () => {
+  const { createCapabilityRuntime } = await runtimeModule;
   const execute = createCapabilityRuntime({ adapters: { 'tool.repository.snapshot': async () => ({ repository: validInput.repository, ref: 'main', fileCount: 12, readOnly: true, commit: 'abc123' }) } });
   const receipt = await execute({ capabilityId: 'tool.repository.snapshot', input: validInput, context: owner });
   assert.equal(receipt.status, 'completed');
@@ -34,6 +37,7 @@ test('runtime returns a bounded execution receipt after a read-only adapter succ
 });
 
 test('repository adapter uses only its fixed public read endpoint', async () => {
+  const { createRepositorySnapshotAdapter } = await runtimeModule;
   const calls = [];
   const adapter = createRepositorySnapshotAdapter({ fetchImpl: async (url, options) => {
     calls.push({ url, options });
@@ -48,6 +52,7 @@ test('repository adapter uses only its fixed public read endpoint', async () => 
 });
 
 test('provider failures become failed receipts without leaking provider details', async () => {
+  const { createCapabilityRuntime } = await runtimeModule;
   const execute = createCapabilityRuntime({ adapters: { 'tool.repository.snapshot': async () => { const e = new Error('provider offline'); e.code = 'provider_unavailable'; throw e; } } });
   const receipt = await execute({ capabilityId: 'tool.repository.snapshot', input: validInput, context: owner });
   assert.equal(receipt.status, 'rejected');
