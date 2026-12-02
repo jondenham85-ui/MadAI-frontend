@@ -7,6 +7,8 @@ import './mobile-navigation.css';
 import { UserProvider } from '@/context/UserContext';
 import InstallPrompt from '@/components/layout/InstallPrompt';
 
+const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -39,5 +41,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body><UserProvider><InstallPrompt />{children}</UserProvider></body></html>;
+  return <html lang="en"><head><meta name="shopify-api-key" content={SHOPIFY_API_KEY} /></head><body><UserProvider><InstallPrompt />{children}</UserProvider></body></html>;
 }
