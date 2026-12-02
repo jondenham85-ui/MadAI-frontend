@@ -113,18 +113,13 @@ test('returns to embedded Business Center after sign-in without forwarding auth 
   assert.equal(businessLoginUrl('?host=untrusted', false), '/login?next=%2Fbusiness');
 });
 
-test('loads App Bridge once, with Shopify configuration already in the document head', async () => {
+test('uses the Shopify App Bridge API initialized from the initial document head', async () => {
   const { loadAppBridge } = await import('../lib/shopify-embedded.mjs');
   const shopify = { idToken: async () => 'test-token' };
   const doc = {
-    createElement: tag => ({ tag, remove() {} }),
-    head: {
-      append(key, config, script) {
-        assert.deepEqual([key.tag, key.name, key.content], ['meta', 'shopify-api-key', CLIENT_ID]);
-        assert.deepEqual([config.tag, config.name, config.content], ['meta', 'shopify-disabled-features', 'fetch']);
-        assert.match(script.src, /^https:\/\/cdn\.shopify\.com\//);
-        queueMicrotask(() => script.onload());
-      },
+    querySelector(selector) {
+      assert.equal(selector, 'meta[name="shopify-api-key"]');
+      return { content: CLIENT_ID };
     },
   };
   const loading = loadAppBridge(CLIENT_ID, doc, { shopify });
