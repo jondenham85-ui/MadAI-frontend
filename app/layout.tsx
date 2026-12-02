@@ -41,5 +41,14 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><head><meta name="shopify-api-key" content={SHOPIFY_API_KEY} /></head><body><UserProvider><InstallPrompt />{children}</UserProvider></body></html>;
+  return (
+    <html lang="en">
+      <head>
+        <meta name="shopify-api-key" content={SHOPIFY_API_KEY} />
+        <meta name="shopify-disabled-features" content="fetch" />
+        <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" />
+      </head>
+      <body><UserProvider><InstallPrompt />{children}</UserProvider></body>
+    </html>
+  );
 }
