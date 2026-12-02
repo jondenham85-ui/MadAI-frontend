@@ -55,7 +55,7 @@ test('provider failures become failed receipts without leaking provider details'
   const { createCapabilityRuntime } = await runtimeModule;
   const execute = createCapabilityRuntime({ adapters: { 'tool.repository.snapshot': async () => { const e = new Error('provider offline'); e.code = 'provider_unavailable'; throw e; } } });
   const receipt = await execute({ capabilityId: 'tool.repository.snapshot', input: validInput, context: owner });
-  assert.equal(receipt.status, 'rejected');
+  assert.equal(receipt.status, 'failed');
   assert.equal(receipt.error.code, 'provider_unavailable');
   assert.equal(receipt.error.message, 'provider offline');
 });
