@@ -5,7 +5,6 @@ import './design.css';
 import './nexus.css';
 import './mobile-navigation.css';
 import { UserProvider } from '@/context/UserContext';
-import InstallPrompt from '@/components/layout/InstallPrompt';
 
 const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
 
@@ -48,7 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="shopify-disabled-features" content="fetch" />
         <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" />
       </head>
-      <body><UserProvider><InstallPrompt />{children}</UserProvider></body>
+      <body><UserProvider>{children}</UserProvider></body>
     </html>
   );
 }
