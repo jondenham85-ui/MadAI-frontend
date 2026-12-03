@@ -15,18 +15,17 @@ const equalBytes = (a, b) => {
 };
 
 export async function validateShopifyIdToken(token, clientId, clientSecret, nowSeconds = Math.floor(Date.now() / 1000)) {
-  if (typeof token !== "string" || token.length > 12000 || !clientId || !clientSecret) {
-    throw new Error("INVALID_SHOPIFY_SESSION");
-  }
+  if (typeof token !== "string" || !token.trim()) throw new Error("INVALID_SHOPIFY_SESSION:TOKEN_MISSING");
+  if (token.length > 12000 || !clientId || !clientSecret) throw new Error("INVALID_SHOPIFY_SESSION:INPUT_INVALID");
   const parts = token.split(".");
-  if (parts.length !== 3) throw new Error("INVALID_SHOPIFY_SESSION");
+  if (parts.length !== 3) throw new Error("INVALID_SHOPIFY_SESSION:JWT_FORMAT_INVALID");
 
   let header, claims;
   try {
     header = decodePart(parts[0]);
     claims = decodePart(parts[1]);
   } catch {
-    throw new Error("INVALID_SHOPIFY_SESSION");
+    throw new Error("INVALID_SHOPIFY_SESSION:JWT_DECODE_FAILED");
   }
   if (header?.alg !== "HS256" || typeof claims?.aud !== "string" ||
       claims.aud !== clientId || !Number.isFinite(claims.exp) ||
@@ -34,7 +33,7 @@ export async function validateShopifyIdToken(token, clientId, clientSecret, nowS
       claims.nbf > nowSeconds || !Number.isFinite(claims.iat) ||
       claims.iat > nowSeconds + 60 || typeof claims.sub !== "string" ||
       !claims.sub) {
-    throw new Error("INVALID_SHOPIFY_SESSION");
+    throw new Error("INVALID_SHOPIFY_SESSION:CLAIMS_INVALID");
   }
 
   let dest, issuer;
@@ -42,7 +41,7 @@ export async function validateShopifyIdToken(token, clientId, clientSecret, nowS
     dest = new URL(typeof claims.dest === "string" ? claims.dest : "");
     issuer = new URL(typeof claims.iss === "string" ? claims.iss : "");
   } catch {
-    throw new Error("INVALID_SHOPIFY_SESSION");
+    throw new Error("INVALID_SHOPIFY_SESSION:CLAIMS_INVALID");
   }
   const shop = dest.hostname.toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) ||
@@ -50,7 +49,7 @@ export async function validateShopifyIdToken(token, clientId, clientSecret, nowS
       issuer.hostname.toLowerCase() !== shop ||
       !/^\/admin\/?$/.test(issuer.pathname) ||
       (dest.pathname !== "/" && dest.pathname !== "")) {
-    throw new Error("INVALID_SHOPIFY_SESSION");
+    throw new Error("INVALID_SHOPIFY_SESSION:CLAIMS_INVALID");
   }
 
   const key = await crypto.subtle.importKey(
@@ -67,6 +66,6 @@ export async function validateShopifyIdToken(token, clientId, clientSecret, nowS
     signature,
     new TextEncoder().encode(parts[0] + "." + parts[1]),
   );
-  if (!valid) throw new Error("INVALID_SHOPIFY_SESSION");
+  if (!valid) throw new Error("INVALID_SHOPIFY_SESSION:SIGNATURE_INVALID");
   return { shop, subject: claims.sub };
 }
