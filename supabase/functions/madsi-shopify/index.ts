@@ -331,7 +331,7 @@ Deno.serve(async (req: Request) => {
       try { connection = await getShopifyConnection(ownerId); }
       catch { return json(req, { error: "Shopify token refresh is temporarily unavailable.", code: "SHOPIFY_REFRESH_TEMPORARY" }, 503); }
       if (!connection) return json(req, { error: "Reopen MADSi inside Shopify Admin to renew its secure connection.", code: "SHOPIFY_REAUTH_REQUIRED" }, 409);
-      const data = await shopifyGraphql(connection.shop_domain, connection.access_token, `query { products(first: 50, sortKey: UPDATED_AT, reverse: true) { nodes { id title handle status vendor totalInventory featuredImage { url altText } variants(first: 10) { nodes { id title price inventoryQuantity inventoryItem { tracked inventoryLevels(first: 10) { nodes { location { name isActive fulfillsOnlineOrders } quantities(names: ["available"]) { name quantity } } } } } } } } } `);
+      const data = await shopifyGraphql(connection.shop_domain, connection.access_token, `query { products(first: 20, sortKey: UPDATED_AT, reverse: true) { nodes { id title handle status vendor totalInventory featuredImage { url altText } variants(first: 5) { nodes { id title price inventoryQuantity inventoryItem { tracked inventoryLevels(first: 5) { nodes { location { name isActive fulfillsOnlineOrders } quantities(names: ["available"]) { name quantity } } } } } } } } } `);
       return json(req, { products: data?.products?.nodes || [] });
     }
     if (url.pathname.endsWith("/products") && req.method === "POST") {
