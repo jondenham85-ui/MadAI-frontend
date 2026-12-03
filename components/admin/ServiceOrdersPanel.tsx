@@ -18,6 +18,7 @@ type ServiceOrder = {
   createdAt: string;
 };
 type OrderResponse = { orders: ServiceOrder[] };
+type TaskResponse = { job?: { id: string; status: string }; message?: string };
 const statuses = ['new', 'in_review', 'in_progress', 'delivered', 'canceled', 'refunded'];
 const statusLabel = (value: string) => value.replaceAll('_', ' ');
 const money = (amount: number, currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount / 100);
@@ -28,6 +29,7 @@ export default function ServiceOrdersPanel() {
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState('');
+  const [planning, setPlanning] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -70,6 +72,30 @@ export default function ServiceOrdersPanel() {
     }
   }
 
+  async function buildWorkPlan(order: ServiceOrder) {
+    setPlanning(order.id);
+    setError('');
+    setNotice('');
+    try {
+      const prompt = [
+        'Prepare an owner-reviewable fulfillment work plan for this paid MADSI service package.',
+        `Package: ${order.offerName} (${order.offerKey}).`,
+        'Do not contact the customer, publish anything, spend money, access external accounts, or claim the work is complete.',
+        'Return: (1) customer outcome, (2) concrete deliverables, (3) ordered execution checklist, (4) information still needed from the customer, (5) quality checks, (6) realistic delivery milestones, and (7) risks or exclusions.',
+        'Do not invent customer facts, credentials, business metrics, testimonials, or guarantees. Clearly label assumptions.',
+      ].join(' ');
+      const result = await apiRequest<TaskResponse>('/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ requestId: crypto.randomUUID(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', prompt }),
+      });
+      setNotice(`MADSI Task Agent accepted the work-plan request (${result.job?.status || 'queued'}). Open Task History to review its result. No customer data was sent and no external action was taken.`);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'MADSI could not start the work-plan task.');
+    } finally {
+      setPlanning('');
+    }
+  }
+
   return (
     <section id="service-orders" className="mad-card owner-table-panel">
       <div className="panel-heading">
@@ -77,11 +103,11 @@ export default function ServiceOrdersPanel() {
           <p className="eyebrow">MADSI / PAID SERVICE WORK</p>
           <h2>Customer orders & fulfillment</h2>
         </div>
-        <button type="button" disabled={busy || Boolean(saving)} onClick={() => void load()}>{busy ? 'Refreshing…' : 'Refresh orders'}</button>
+        <button type="button" disabled={busy || Boolean(saving) || Boolean(planning)} onClick={() => void load()}>{busy ? 'Refreshing…' : 'Refresh orders'}</button>
       </div>
-      <p className="mad-muted">Verified paid checkouts appear here for owner review. Update the work status and internal notes; customer emails, SMS and automatic delivery are not enabled yet.</p>
+      <p className="mad-muted">Verified paid checkouts appear here for owner review. The Task Agent can prepare a delivery plan using package details only. Customer emails, SMS and automatic delivery are not enabled yet.</p>
       {error && <p className="mad-error" role="alert">{error}</p>}
-      {notice && <p role="status" className="mad-muted">{notice}</p>}
+      {notice && <p role="status" className="mad-muted">{notice} <a href="/tasks">Open Task History ↗</a></p>}
       {busy ? <p className="empty-state">Loading paid orders…</p> : orders.length === 0 ? (
         <p className="empty-state">No paid service orders yet. The three live checkout links are ready; new orders will appear after Stripe confirms payment.</p>
       ) : (
@@ -106,8 +132,9 @@ export default function ServiceOrdersPanel() {
                   <label className="block text-sm">Internal notes
                     <textarea className="mt-1 block min-h-12 w-full rounded bg-slate-950 p-3" maxLength={4000} value={noteDrafts[order.id] ?? ''} onChange={event => setNoteDrafts(previous => ({ ...previous, [order.id]: event.target.value }))} placeholder="Record scope, next steps, or delivery notes"/>
                   </label>
-                  <div className="flex items-end">
-                    <button type="button" disabled={Boolean(saving)} onClick={() => void save(order)}>{saving === order.id ? 'Saving…' : 'Save update'}</button>
+                  <div className="flex flex-col justify-end gap-2">
+                    <button type="button" disabled={Boolean(saving) || Boolean(planning)} onClick={() => void save(order)}>{saving === order.id ? 'Saving…' : 'Save update'}</button>
+                    <button type="button" disabled={Boolean(saving) || Boolean(planning)} onClick={() => void buildWorkPlan(order)}>{planning === order.id ? 'MADSI is planning…' : 'Build work plan'}</button>
                   </div>
                 </div>
               </div>
