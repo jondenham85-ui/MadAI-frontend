@@ -83,13 +83,13 @@ test('retries a stale browser session once with a newly requested Shopify token'
   const { connectWithShopifySession } = await import('../lib/shopify-embedded.mjs');
   let minted = 0;
   const sent = [];
-  const bridge = { idToken: async () => `token-${++minted}` };
+  const bridge = { idToken: async () => `header.payload.signature-${++minted}` };
   const result = await connectWithShopifySession(bridge, async token => {
     sent.push(token);
     if (sent.length === 1) throw Object.assign(new Error('Expired'), { retryShopifySession: true });
     return { connected: true };
   });
-  assert.deepEqual(sent, ['token-1', 'token-2']);
+  assert.deepEqual(sent, ['header.payload.signature-1', 'header.payload.signature-2']);
   assert.deepEqual(result, { connected: true });
 });
 
@@ -98,7 +98,7 @@ test('does not retry owner errors or loop when both Shopify sessions fail', asyn
   for (const retryShopifySession of [false, true]) {
     let minted = 0;
     const error = Object.assign(new Error('Rejected'), { retryShopifySession });
-    await assert.rejects(connectWithShopifySession({ idToken: async () => String(++minted) }, async () => {
+    await assert.rejects(connectWithShopifySession({ idToken: async () => `header.payload.signature-${++minted}` }, async () => {
       throw error;
     }), e => e === error);
     assert.equal(minted, retryShopifySession ? 2 : 1);
