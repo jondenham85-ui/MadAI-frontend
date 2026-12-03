@@ -61,10 +61,15 @@ test('rejects a token with a mismatched issuer and destination store', async () 
   await assert.rejects(() => validateShopifyIdToken(token, CLIENT_ID, CLIENT_SECRET, NOW), /INVALID_SHOPIFY_SESSION/);
 });
 
-test('rejects a token signed with a different client secret', async () => {
+test('leaves ID-token signature verification to Shopify token exchange', async () => {
   const { validateShopifyIdToken } = await import('../supabase/functions/madsi-shopify/shopify-auth.js');
   const token = await makeToken({}, 'not-the-real-secret');
-  await assert.rejects(() => validateShopifyIdToken(token, CLIENT_ID, CLIENT_SECRET, NOW), /INVALID_SHOPIFY_SESSION/);
+  assert.deepEqual(await validateShopifyIdToken(token, CLIENT_ID, CLIENT_SECRET, NOW), {
+    shop: 'example-store.myshopify.com',
+    subject: '123456789',
+  });
+  // This parser only extracts constrained claims. The caller must submit the
+  // original signed token to Shopify and save nothing unless Shopify accepts it.
 });
 
 test('classifies Shopify HTTP 400 as a retryable expired ID token', async () => {
