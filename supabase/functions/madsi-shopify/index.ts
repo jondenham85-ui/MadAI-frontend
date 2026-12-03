@@ -160,15 +160,26 @@ Deno.serve(async (req: Request) => {
       if (shopData?.shop?.myshopifyDomain !== shop) return redirect(SITE + "/business?shopify=store_mismatch");
       const now = Date.now();
       const granted = String(token.scope || "").split(",").map((s: string) => s.trim()).filter(Boolean);
-      const { error: saveError } = await db.from("madsi_shopify_connections").upsert({
+      const connectionValues = {
         owner_user_id: pending.owner_user_id, shop_domain: shop, shop_name: shopData.shop.name,
         access_token: token.access_token, refresh_token: token.refresh_token,
         access_token_expires_at: new Date(now + token.expires_in * 1000).toISOString(),
         refresh_token_expires_at: new Date(now + token.refresh_token_expires_in * 1000).toISOString(),
         granted_scopes: granted, api_version: API_VERSION, status: "connected",
         last_verified_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      }, { onConflict: "shop_domain" });
-      if (saveError) return redirect(SITE + "/business?shopify=save_failed");
+      };
+      // Never use an upsert here: a second authorization could race the ownership
+      // check and replace a connection created by another MADSI owner.
+      if (existing) {
+        const { data: saved, error: saveError } = await db.from("madsi_shopify_connections")
+          .update(connectionValues).eq("shop_domain", shop).eq("owner_user_id", pending.owner_user_id)
+          .select("id").maybeSingle();
+        if (saveError) return redirect(SITE + "/business?shopify=save_failed");
+        if (!saved) return redirect(SITE + "/business?shopify=store_already_linked");
+      } else {
+        const { error: saveError } = await db.from("madsi_shopify_connections").insert(connectionValues);
+        if (saveError) return redirect(SITE + "/business?shopify=store_already_linked");
+      }
       return redirect(SITE + "/business?shopify=connected");
     }
     if (req.method !== "GET" && req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
