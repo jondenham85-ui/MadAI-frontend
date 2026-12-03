@@ -176,8 +176,12 @@ Deno.serve(async (req: Request) => {
       let session: { shop: string; subject: string };
       try {
         session = await validateShopifyIdToken(idToken, SHOPIFY_KEY, SHOPIFY_SECRET);
-      } catch {
-        return new Response(JSON.stringify({ error: "A valid Shopify Admin session is required.", code: "SHOPIFY_SESSION_INVALID" }), {
+      } catch (error) {
+        const reason = error instanceof Error ? error.message.split(":")[1] : "VALIDATION_FAILED";
+        const safeReasons = new Set(["TOKEN_MISSING","INPUT_INVALID","JWT_FORMAT_INVALID","JWT_DECODE_FAILED","CLAIMS_INVALID","SHOP_CLAIMS_INVALID","SIGNATURE_INVALID"]);
+        const diagnostic = safeReasons.has(reason) ? reason : "VALIDATION_FAILED";
+        console.warn("MADSI Shopify session validation rejected request:", diagnostic);
+        return new Response(JSON.stringify({ error: "Shopify Admin session validation failed.", code: "SHOPIFY_SESSION_INVALID", diagnostic }), {
           status: 401,
           headers: { ...headers(req.headers.get("origin")), "x-shopify-retry-invalid-session-request": "1" },
         });
