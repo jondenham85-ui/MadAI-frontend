@@ -379,6 +379,31 @@ Deno.serve(async (req: Request) => {
       const data = await shopifyGraphql(connection.shop_domain, connection.access_token, `query { orders(first: 25, sortKey: CREATED_AT, reverse: true) { nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus totalPriceSet { shopMoney { amount currencyCode } } } } }`);
       return json(req, { orders: data?.orders?.nodes || [] });
     }
+    if (url.pathname.endsWith("/locations") && req.method === "GET") {
+      let connection;
+      try { connection = await getShopifyConnection(ownerId); }
+      catch { return json(req, { error: "Shopify token refresh is temporarily unavailable.", code: "SHOPIFY_REFRESH_TEMPORARY" }, 503); }
+      if (!connection) return json(req, { error: "The Shopify connection needs renewal.", code: "SHOPIFY_REAUTH_REQUIRED" }, 409);
+      if (!Array.isArray(connection.granted_scopes) || !connection.granted_scopes.includes("read_locations")) {
+        return json(req, { error: "MADSI does not have Shopify read_locations permission.", code: "SHOPIFY_READ_SCOPE_REQUIRED" }, 403);
+      }
+      const data = await shopifyGraphql(connection.shop_domain, connection.access_token,
+        `query { locations(first: 50) { nodes { id name isActive fulfillsOnlineOrders shipsInventory } } }`);
+      return json(req, { locations: data?.locations?.nodes || [] });
+    }
+    if (url.pathname.endsWith("/fulfillment-orders") && req.method === "GET") {
+      let connection;
+      try { connection = await getShopifyConnection(ownerId); }
+      catch { return json(req, { error: "Shopify token refresh is temporarily unavailable.", code: "SHOPIFY_REFRESH_TEMPORARY" }, 503); }
+      if (!connection) return json(req, { error: "The Shopify connection needs renewal.", code: "SHOPIFY_REAUTH_REQUIRED" }, 409);
+      const fulfillmentScopes = ["read_merchant_managed_fulfillment_orders", "read_assigned_fulfillment_orders", "read_third_party_fulfillment_orders"];
+      if (!Array.isArray(connection.granted_scopes) || !fulfillmentScopes.some(scope => connection.granted_scopes.includes(scope))) {
+        return json(req, { error: "MADSI does not have a Shopify fulfillment read permission.", code: "SHOPIFY_READ_SCOPE_REQUIRED" }, 403);
+      }
+      const data = await shopifyGraphql(connection.shop_domain, connection.access_token,
+        `query { fulfillmentOrders(first: 50, includeClosed: false) { nodes { id status requestStatus assignedLocation { location { id name } } lineItems(first: 20) { nodes { id totalQuantity remainingQuantity lineItem { title sku } } } } } }`);
+      return json(req, { fulfillmentOrders: data?.fulfillmentOrders?.nodes || [] });
+    }
     return json(req, { error: "Not found" }, 404);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
