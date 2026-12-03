@@ -36,6 +36,24 @@ export default function HomePage(){
   <section id="systems" className="nx-capabilities"><div className="nx-section-title"><div><small>THE MADSI SYSTEM</small><h2>From first question<br/><span>to finished work.</span></h2></div><p>One connected workspace for the thinking, planning and creating that moves your goals forward.</p></div>
    <div className="nx-feature-grid">{features.map(f=><article key={f.n}><div className="nx-feature-meta"><span>{f.n} / MODULE</span><span>{f.tag}</span></div><div className="nx-feature-icon">{f.icon}</div><h3>{f.title}</h3><p>{f.copy}</p><a href={startHref}>Explore in MADSI ↗</a></article>)}</div>
   </section>
+  <section id="bot-workforce" className="nx-capabilities nx-workforce">
+   <div className="nx-section-title"><div><small>THE MADSI BOT WORKFORCE</small><h2>Specialists at work.<br/><span>One intelligence in command.</span></h2></div><p>Purpose-built AI workers coordinated by MADSI to research, create, analyze and move real work forward.</p></div>
+   <div className="nx-bot-grid">
+    {[
+     {n:'01',symbol:'◈',name:'MADSI Commander',role:'ORCHESTRATION',copy:'Routes goals to the right specialists, coordinates work and brings back one clear result.'},
+     {n:'02',symbol:'⌁',name:'Revenue Bot',role:'GROWTH & SALES',copy:'Finds opportunities, prepares offers and organizes your sales pipeline.'},
+     {n:'03',symbol:'⌘',name:'Builder Bot',role:'WEB & SOFTWARE',copy:'Helps create websites, applications, landing pages and code.'},
+     {n:'04',symbol:'◎',name:'Research Bot',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
+     {n:'05',symbol:'⛭',name:'Engineer Bot',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and verifies proposed fixes.'},
+     {n:'06',symbol:'▦',name:'Operations Bot',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
+    ].map(bot=><article className="nx-bot-card" key={bot.n}>
+     <div className="nx-bot-top"><span>{bot.n} / SPECIALIST</span><span> MADSI WORKFORCE</span></div>
+     <div className="nx-bot-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{bot.symbol}</b><em/></div>
+     <small className="nx-bot-role">{bot.role}</small><h3>{bot.name}</h3><p>{bot.copy}</p>
+    </article>)}
+   </div>
+   <div className="nx-workforce-foot"><span>ONE SHARED MISSION · CLEAR PERMISSIONS · HUMAN OVERSIGHT</span><a href={startHref}>Explore MADSI workspace ↗</a></div>
+  </section>
   <section className="nx-capabilities"><div className="nx-section-title"><div><small>SIMPLE, SCALABLE PLANS</small><h2>Start free.<br/><span>Scale when you're ready.</span></h2></div><p>Choose the capacity that fits your work. Monthly and annual billing options are available.</p></div>
    <div className="nx-feature-grid">{plans.map((plan,index)=><article key={plan.id}><div className="nx-feature-meta"><span>{plan.id==='premium'?'FULL CREATION':plan.id==='free'?'START FREE':'MADSI PLAN'}</span><span>{plan.id==='business_scale'?'HIGH VOLUME':plan.id==='free'?'NO COST':'MONTHLY'}</span></div><h3>{plan.name}</h3><p className="nx-plan-price">{plan.price}<span>/ month</span></p><p>{plan.detail}</p><a href={plan.id==='free'?(user?'/synth':'/signup'):user?'/pricing?checkout='+plan.id+'&interval=month':'/signup?plan='+plan.id+'&interval=month'}>{plan.id==='free'?(user?'Open workspace ↗':'Start free ↗'):'Choose plan & checkout ↗'}</a></article>)}</div>
    <div className="nx-home-actions"><a className="nx-primary-cta" href="/pricing">Compare all plans <b>↗</b></a><a className="nx-secondary-cta" href={startHref}> {user?'Go to workspace':'Start with Free'} </a></div>
