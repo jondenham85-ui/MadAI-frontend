@@ -25,7 +25,7 @@ const SITE = "https://www.madmadisonai.com";
 const CALLBACK = SUPABASE_URL + "/functions/v1/madsi-shopify/callback";
 const API_VERSION = "2026-10";
 const DEFAULT_SHOP = "uunwqe-eu.myshopify.com";
-const SCOPES = ["read_products", "write_products", "read_inventory", "read_orders", "read_locations"];
+const SCOPES = ["write_locations","write_inventory","write_files","write_products","read_apps","write_returns","write_merchant_managed_fulfillment_orders","write_validations","write_metaobjects","write_markets","read_reports","write_publications","write_orders","write_themes","write_checkouts","write_price_rules","write_theme_agent.access","read_companies","write_customers","read_legal_policies","write_shipping","write_digital_products_product","write_order_edits","read_rollouts","write_discounts","write_online_store_navigation","write_marketing_events","read_all_orders","write_fulfillments","write_metaobject_definitions","read_analytics","write_translations","write_locales","write_collective.access","write_checkout_branding_settings","write_draft_orders","write_content","read_locations","read_inventory","read_files","read_products","read_returns","read_merchant_managed_fulfillment_orders","read_validations","read_metaobjects","read_markets","read_publications","read_orders","read_themes","read_checkouts","read_price_rules","read_customers","read_shipping","read_order_edits","read_discounts","read_online_store_navigation","read_marketing_events","read_fulfillments","read_metaobject_definitions","read_translations","read_locales","read_collective.access","read_checkout_branding_settings","read_draft_orders","read_content"];
 let cjScanRunning = false;
 
 const headers = (origin: string | null) => ({
