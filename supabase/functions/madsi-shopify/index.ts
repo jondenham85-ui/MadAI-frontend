@@ -7,12 +7,17 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Public Shopify app client ID. The client secret remains in Supabase Vault.
 const SHOPIFY_KEY = "7b4d17e22675f2f9c7fb167bd0b955ab";
-let SHOPIFY_SECRET = Deno.env.get("SHOPIFY_API_SECRET") || "";
+// Supabase Vault is the single source of truth for the Shopify app secret.
+// Do not prefer SHOPIFY_API_SECRET from the function environment: a stale
+// deployment variable would silently override the secret saved by the owner.
+let SHOPIFY_SECRET = "";
 async function loadShopifySecret() {
   if (SHOPIFY_SECRET) return SHOPIFY_SECRET;
   const { data, error } = await db.rpc("madsi_get_shopify_client_secret");
-  if (error) throw new Error("SHOPIFY_SECRET_LOOKUP");
-  if (typeof data === "string" && data.length >= 16) SHOPIFY_SECRET = data;
+  if (error || typeof data !== "string" || data.trim().length < 16) {
+    throw new Error("SHOPIFY_SECRET_LOOKUP");
+  }
+  SHOPIFY_SECRET = data.trim();
   return SHOPIFY_SECRET;
 }
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
