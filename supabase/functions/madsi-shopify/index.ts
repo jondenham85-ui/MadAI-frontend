@@ -25,7 +25,7 @@ const SITE = "https://www.madmadisonai.com";
 const CALLBACK = SUPABASE_URL + "/functions/v1/madsi-shopify/callback";
 const API_VERSION = "2026-10";
 const DEFAULT_SHOP = "uunwqe-eu.myshopify.com";
-const SCOPES = ["read_products", "write_products", "read_inventory", "read_orders", "read_locations"];
+const SCOPES = ["write_locations","write_inventory","write_files","write_products","read_apps","write_returns","write_merchant_managed_fulfillment_orders","write_validations","write_metaobjects","write_markets","read_reports","write_publications","write_orders","write_themes","write_checkouts","write_price_rules","write_theme_agent.access","read_companies","write_customers","read_legal_policies","write_shipping","write_digital_products_product","write_order_edits","read_rollouts","write_discounts","write_online_store_navigation","write_marketing_events","read_all_orders","write_fulfillments","write_metaobject_definitions","read_analytics","write_translations","write_locales","write_collective.access","write_checkout_branding_settings","write_draft_orders","write_content","read_locations","read_inventory","read_files","read_products","read_returns","read_merchant_managed_fulfillment_orders","read_validations","read_metaobjects","read_markets","read_publications","read_orders","read_themes","read_checkouts","read_price_rules","read_customers","read_shipping","read_order_edits","read_discounts","read_online_store_navigation","read_marketing_events","read_fulfillments","read_metaobject_definitions","read_translations","read_locales","read_collective.access","read_checkout_branding_settings","read_draft_orders","read_content"];
 let cjScanRunning = false;
 
 const headers = (origin: string | null) => ({
@@ -136,10 +136,67 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   try {
     if (url.pathname.endsWith("/callback") && req.method === "GET") {
-      return redirect(SITE + "/business?shopify=embedded_auth_required");
+      await loadShopifySecret();
+      const params = url.searchParams;
+      const shop = safeShop(params.get("shop") || "");
+      const state = params.get("state") || "";
+      if (!await validHmac(params) || !/^[a-f0-9]{64}$/.test(state)) return redirect(SITE + "/business?shopify=authorization_invalid");
+      const stateHash = await sha256(state);
+      const { data: pending, error: stateError } = await db.from("madsi_shopify_oauth_states").select("owner_user_id,expires_at").eq("state_hash", stateHash).maybeSingle();
+      if (stateError || !pending || Date.parse(pending.expires_at) <= Date.now()) return redirect(SITE + "/business?shopify=authorization_expired");
+      await db.from("madsi_shopify_oauth_states").delete().eq("state_hash", stateHash);
+      const code = params.get("code") || "";
+      if (!code || code.length > 4096) return redirect(SITE + "/business?shopify=authorization_invalid");
+      const { data: existing, error: existingError } = await db.from("madsi_shopify_connections").select("owner_user_id").eq("shop_domain", shop).maybeSingle();
+      if (existingError || (existing && existing.owner_user_id !== pending.owner_user_id)) return redirect(SITE + "/business?shopify=store_already_linked");
+      const exchange = await fetch("https://" + shop + "/admin/oauth/access_token", {
+        method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "accept": "application/json" },
+        body: new URLSearchParams({ client_id: SHOPIFY_KEY, client_secret: SHOPIFY_SECRET, code, expiring: "1" }), cache: "no-store",
+      });
+      const token = await exchange.json().catch(() => null);
+      if (!exchange.ok || typeof token?.access_token !== "string" || typeof token?.refresh_token !== "string" ||
+          !Number.isFinite(token?.expires_in) || !Number.isFinite(token?.refresh_token_expires_in)) return redirect(SITE + "/business?shopify=token_exchange_failed");
+      const shopData = await shopifyGraphql(shop, token.access_token, "query { shop { name myshopifyDomain } }");
+      if (shopData?.shop?.myshopifyDomain !== shop) return redirect(SITE + "/business?shopify=store_mismatch");
+      const now = Date.now();
+      const granted = String(token.scope || "").split(",").map((s: string) => s.trim()).filter(Boolean);
+      const connectionValues = {
+        owner_user_id: pending.owner_user_id, shop_domain: shop, shop_name: shopData.shop.name,
+        access_token: token.access_token, refresh_token: token.refresh_token,
+        access_token_expires_at: new Date(now + token.expires_in * 1000).toISOString(),
+        refresh_token_expires_at: new Date(now + token.refresh_token_expires_in * 1000).toISOString(),
+        granted_scopes: granted, api_version: API_VERSION, status: "connected",
+        last_verified_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      };
+      // Never use an upsert here: a second authorization could race the ownership
+      // check and replace a connection created by another MADSI owner.
+      if (existing) {
+        const { data: saved, error: saveError } = await db.from("madsi_shopify_connections")
+          .update(connectionValues).eq("shop_domain", shop).eq("owner_user_id", pending.owner_user_id)
+          .select("id").maybeSingle();
+        if (saveError) return redirect(SITE + "/business?shopify=save_failed");
+        if (!saved) return redirect(SITE + "/business?shopify=store_already_linked");
+      } else {
+        const { error: saveError } = await db.from("madsi_shopify_connections").insert(connectionValues);
+        if (saveError) return redirect(SITE + "/business?shopify=store_already_linked");
+      }
+      return redirect(SITE + "/business?shopify=connected");
     }
     if (req.method !== "GET" && req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
     const ownerId = await requireOwner(req);
+    if (url.pathname.endsWith("/oauth/start") && req.method === "POST") {
+      await loadShopifySecret();
+      const input = await req.json().catch(() => ({}));
+      const shop = safeShop(typeof input?.shop === "string" ? input.shop : DEFAULT_SHOP);
+      const state = randomHex(32);
+      const { error: stateError } = await db.from("madsi_shopify_oauth_states").insert({
+        state_hash: await sha256(state), owner_user_id: ownerId, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
+      if (stateError) return json(req, { error: "Could not start secure Shopify authorization." }, 503);
+      const authorize = new URL("https://" + shop + "/admin/oauth/authorize");
+      authorize.search = new URLSearchParams({ client_id: SHOPIFY_KEY, scope: SCOPES.join(","), redirect_uri: CALLBACK, state }).toString();
+      return json(req, { authorization_url: authorize.toString() });
+    }
     if (url.pathname.endsWith("/supplier-scan") && req.method === "POST") {
       const input = await req.json().catch(() => null);
       const query = cjQuery(input?.mode, input?.zip);

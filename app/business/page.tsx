@@ -6,17 +6,9 @@ import CjSourcingPanel from '@/components/shopify/CjSourcingPanel';
 import ShopifyDraftProductForm from '@/components/shopify/ShopifyDraftProductForm';
 import { useUser } from '@/context/UserContext';
 import { getAccessToken } from '@/lib/supabase';
-import { businessLoginUrl, connectWithShopifySession, loadAppBridge, type ShopifyBridge } from '@/lib/shopify-embedded.mjs';
 
 const SHOPIFY_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-shopify';
-const SHOPIFY_API_KEY = process.env.NEXT_PUBLIC_SHOPIFY_API_KEY || '7b4d17e22675f2f9c7fb167bd0b955ab';
 const IS_PREVIEW = process.env.NEXT_PUBLIC_MADSI_PREVIEW_MODE === 'true';
-const SHOPIFY_ADMIN_URL = 'https://admin.shopify.com/store/uunwqe-eu/apps';
-function hasShopifyLaunchContext() {
- const params = new URLSearchParams(window.location.search);
- return params.get('embedded') === '1' && Boolean(params.get('host')) && Boolean(params.get('shop'));
-}
-function isShopifyContext() { return window.self !== window.top || hasShopifyLaunchContext(); }
 type Connection = { shop_domain: string; shop_name: string | null; granted_scopes: string[]; status: string; last_verified_at: string | null };
 type Product = { id: string; title: string; status: string; vendor: string; totalInventory: number; variants?: { nodes: { title: string; price: string; inventoryQuantity: number }[] } };
 type Order = { id: string; name: string; createdAt: string; displayFinancialStatus: string; displayFulfillmentStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } };
@@ -28,25 +20,15 @@ export default function BusinessPage() {
  const [busy,setBusy] = useState(false);
  const [error,setError] = useState('');
  const [notice,setNotice] = useState('');
- const [bridge,setBridge] = useState<ShopifyBridge|null>(null);
- const [embedded,setEmbedded] = useState(false);
- const [bridgeError,setBridgeError] = useState('');
  const [reauthorizationRequired,setReauthorizationRequired] = useState(false);
- const [autoReconnectStarted,setAutoReconnectStarted] = useState(false);
  const [tab,setTab] = useState<'products'|'orders'>('products');
  const owner = user?.role === 'OWNER' || user?.role === 'ADMIN';
- useEffect(()=>{
-  // Shopify's embedded Business Center must authenticate the MADSI owner
-  // before showing store controls. Preserve Shopify's iframe context so the
-  // sign-in form can return to this exact embedded page after login.
-  if(loading||user)return;
-  window.location.replace(businessLoginUrl(window.location.search,isShopifyContext()));
- },[loading,user]);
+
  const request = useCallback(async (path:string, method:'GET'|'POST'='GET', shopifyIdToken?:string) => {
   if(IS_PREVIEW) return path==='/status' ? {connected:false,connection:null,preview:true} : {error:'Shopify operations are disabled in preview.'};
   const token=await getAccessToken();
   if(!token) throw new Error('Your MADSI session expired. Sign in again.');
-  const response=await fetch(SHOPIFY_URL+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify(path==='/connect'&&shopifyIdToken?{shopify_id_token:shopifyIdToken}:{})}:{}),cache:'no-store'});
+  const response=await fetch(SHOPIFY_URL+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify(path==='/oauth/start'?{shop:'uunwqe-eu.myshopify.com'}:{})}:{}),cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw Object.assign(new Error(data.error||'MADSI could not reach Shopify.'), {
    retryShopifySession: path==='/connect' && response.status===401 && response.headers.get('X-Shopify-Retry-Invalid-Session-Request')==='1',
@@ -58,7 +40,7 @@ export default function BusinessPage() {
   setConnection(status.connection||null);
   const needsReauthorization=status.status==='reauthorization_required';
   setReauthorizationRequired(needsReauthorization);
-  if(needsReauthorization) setNotice('Your previous Shopify authorization expired. Reopen MADSi from Shopify Admin and choose Reconnect MAD Warehouse to renew it securely.');
+  if(needsReauthorization) setNotice('Your previous Shopify authorization expired. Select Reconnect MAD Warehouse to securely authorize again from MADSI.');
   if(status.connected){
    setReauthorizationRequired(false);
    const [p,o]=await Promise.all([request('/products'),request('/orders')]);
@@ -66,33 +48,10 @@ export default function BusinessPage() {
    setOrders(Array.isArray(o.orders)?o.orders:[]);
   }
  },[request]);
- const initializeBridge=useCallback(async()=>{
-  if(IS_PREVIEW) throw new Error('Live Shopify connection is disabled in this preview.');
-  if(!owner) throw new Error('Only a MADSI owner or admin can reconnect the store.');
-  const inShopify=isShopifyContext();
-  setEmbedded(inShopify);
-  if(!inShopify) throw new Error('MADSI is open outside the Shopify app context. Launch it from Shopify Admin → Apps, then retry.');
-  setBridgeError('');
-  try{
-   const app=await loadAppBridge(SHOPIFY_API_KEY,document,window);
-   setBridge(app);
-   return app;
-  }catch(e){
-   const message=e instanceof Error?e.message:'Shopify Admin authentication did not load.';
-   setBridgeError(message);
-   throw e;
-  }
- },[owner]); 
- useEffect(()=>{
-  if(IS_PREVIEW||!owner)return;
-  const inShopify=isShopifyContext();
-  setEmbedded(inShopify);
-  if(inShopify) void initializeBridge().catch(()=>{});
- },[owner,initializeBridge]);
  useEffect(()=>{
   const status=new URLSearchParams(window.location.search).get('shopify');
   if(status==='connected')setNotice('MAD Warehouse is now connected to MADSI. Store data is available below.');
-  else if(status==='setup_required')setError('The secure Shopify app credentials still need to be configured in Supabase. No store access token was created.');
+  else if(status==='setup_required')setError('The secure Shopify app credentials still need to be configured in Supabase.');
   else if(status)setError('Shopify authorization did not finish ('+status.replaceAll('_',' ')+'). You can retry the connection.');
  },[]);
  useEffect(()=>{if(!loading&&user&&owner)void load().catch(e=>setError(e instanceof Error?e.message:'Could not load Shopify status.'));},[loading,user?.id,owner,load]);
@@ -100,27 +59,21 @@ export default function BusinessPage() {
   if(IS_PREVIEW){setError('Live Shopify connection is disabled in this preview to protect your production store.');return;}
   setBusy(true);setError('');setNotice('');
   try{
-   const app=bridge||await initializeBridge();
-   const result=await connectWithShopifySession(app,token=>request('/connect','POST',token));
-   if(result.connected===true){
-    setReauthorizationRequired(false);
-    setNotice('MAD Warehouse is connected. Shopify verified the store and MADSI securely saved an expiring access token.');
-    await load().catch(()=>setError('The store is connected, but MADSI could not load all store data. Try Refresh.'));
+   // A stored connection is verified through MADSI's status endpoint. The
+   // backend refreshes an expiring Shopify access token automatically.
+   // Only launch Shopify authorization when no usable connection exists.
+   if(connection && !reauthorizationRequired){
+    await load();
+    setNotice('MAD Warehouse connection verified. MADSI refreshed the store session when needed.');
     return;
    }
-   throw new Error(result.error||'MADSI did not confirm the Shopify connection.');
-  }catch(e){setError(e instanceof Error?e.message:'Could not connect to Shopify.');}
-  finally{setBusy(false);}
- }
- useEffect(()=>{
-  if(loading||!user||!owner||!embedded||!bridge||!reauthorizationRequired||busy||autoReconnectStarted)return;
-  setAutoReconnectStarted(true);
-  void connect();
- },[loading,user?.id,owner,embedded,bridge,reauthorizationRequired,busy,autoReconnectStarted]);
- async function retryShopifySession(){
-  setBusy(true);setError('');setBridgeError('');
-  try{await initializeBridge();setNotice('Shopify Admin session is ready. Select Reconnect MAD Warehouse to finish.');}
-  catch(e){setError(e instanceof Error?e.message:'Could not initialize Shopify Admin.');}
+   const token=await getAccessToken();
+   if(!token)throw new Error('Your MADSI session expired. Sign in again.');
+   const response=await fetch(SHOPIFY_URL+'/oauth/start',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({shop:'uunwqe-eu.myshopify.com'}),cache:'no-store'});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||typeof result.authorization_url!=='string')throw new Error(result.error||'MADSI could not start secure Shopify authorization.');
+   window.location.assign(result.authorization_url);
+  }catch(e){setError(e instanceof Error?e.message:'Could not verify the Shopify connection.');}
   finally{setBusy(false);}
  }
  if(loading)return <main className="p-8 text-cyan-100">Loading MADSI Business…</main>;
@@ -130,7 +83,6 @@ export default function BusinessPage() {
   {IS_PREVIEW&&<p role="status" className="rounded-xl border border-amber-800 bg-amber-950/40 p-4 text-amber-200">Preview mode: live Shopify data and store changes are disabled. The production store is protected.</p>}
   {notice&&<p role="status" className="rounded-xl border border-teal-800 bg-teal-950/40 p-4 text-teal-200">{notice}</p>}
   {error&&<p role="alert" className="rounded-xl border border-rose-900 bg-rose-950/40 p-4 text-rose-200">{error}</p>}
-  {!IS_PREVIEW&&(!embedded||bridgeError)&&<div className="rounded-xl border border-cyan-900 p-4 text-sm text-slate-300"><p>{bridgeError||'Shopify Admin session is not active in this page.'}</p><div className="mt-3 flex flex-wrap gap-3"><a href={SHOPIFY_ADMIN_URL} target="_top" rel="noreferrer" className="text-teal-300 underline">Open Shopify Admin Apps</a>{embedded&&<button type="button" onClick={()=>void retryShopifySession()} disabled={busy} className="rounded-lg border border-cyan-700 px-3 py-1.5 text-teal-200 disabled:opacity-60">{busy?'Checking session…':'Retry Shopify session'}</button>}</div></div>}
   <section className="rounded-2xl border border-cyan-900 bg-slate-950 p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs tracking-widest text-slate-400">STORE CONNECTION</p><h2 className="mt-1 text-xl font-semibold">{connection?.shop_name||'MAD Warehouse'}</h2><p className="mt-1 text-sm text-slate-400">{connection?.shop_domain||'uunwqe-eu.myshopify.com'}</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>void load().catch(e=>setError(e.message))} disabled={busy} className="rounded-lg border border-cyan-800 px-4 py-2 text-sm hover:bg-cyan-950">Refresh</button><button onClick={connect} disabled={IS_PREVIEW||busy} className="rounded-lg bg-teal-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60">{busy?'Connecting securely…':connection?'Verify Shopify connection':reauthorizationRequired?'Reconnect MAD Warehouse':'Connect MAD Warehouse'}</button></div></div><p className="mt-4 text-sm text-slate-400">MADSI displays the permissions granted by Shopify below. Supplier ordering stays protected until a supplier account and matching product mapping are configured.</p>{connection&&<p className="mt-3 text-xs text-slate-500">Last verified: {connection.last_verified_at?new Date(connection.last_verified_at).toLocaleString():'Not yet recorded'} · Permissions: {connection.granted_scopes.join(', ')}</p>}</section>
   <CjSourcingPanel endpoint={SHOPIFY_URL} disabled={IS_PREVIEW} />
   {connection&&<ShopifyDraftProductForm endpoint={SHOPIFY_URL} disabled={IS_PREVIEW} />}
