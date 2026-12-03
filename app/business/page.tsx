@@ -58,13 +58,22 @@ export default function BusinessPage() {
   if(IS_PREVIEW){setError('Live Shopify connection is disabled in this preview to protect your production store.');return;}
   setBusy(true);setError('');setNotice('');
   try{
+   // A stored connection is verified through MADSI's status endpoint. The
+   // backend refreshes an expiring Shopify access token automatically.
+   // Only launch Shopify authorization when no usable connection exists.
+   if(connection && !reauthorizationRequired){
+    await load();
+    setNotice('MAD Warehouse connection verified. MADSI refreshed the store session when needed.');
+    return;
+   }
    const token=await getAccessToken();
    if(!token)throw new Error('Your MADSI session expired. Sign in again.');
    const response=await fetch(SHOPIFY_URL+'/oauth/start',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({shop:'uunwqe-eu.myshopify.com'}),cache:'no-store'});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||typeof result.authorization_url!=='string')throw new Error(result.error||'MADSI could not start secure Shopify authorization.');
    window.location.assign(result.authorization_url);
-  }catch(e){setError(e instanceof Error?e.message:'Could not start Shopify authorization.');setBusy(false);}
+  }catch(e){setError(e instanceof Error?e.message:'Could not verify the Shopify connection.');}
+  finally{setBusy(false);}
  }
  if(loading)return <main className="p-8 text-cyan-100">Loading MADSI Business…</main>;
  if(!owner)return <BusinessSalesPage />;
