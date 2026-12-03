@@ -45,7 +45,7 @@ export default function BusinessPage() {
   if(IS_PREVIEW) return path==='/status' ? {connected:false,connection:null,preview:true} : {error:'Shopify operations are disabled in preview.'};
   const token=await getAccessToken();
   if(!token) throw new Error('Your MADSI session expired. Sign in again.');
-  const response=await fetch(SHOPIFY_URL+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify({})}:{}),cache:'no-store'});
+  const response=await fetch(SHOPIFY_URL+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify(path==='/connect'&&shopifyIdToken?{shopify_id_token:shopifyIdToken}:{})}:{}),cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw Object.assign(new Error(data.error||'MADSI could not reach Shopify.'), {
    retryShopifySession: path==='/connect' && response.status===401 && response.headers.get('X-Shopify-Retry-Invalid-Session-Request')==='1',
