@@ -49,10 +49,10 @@ export async function validateShopifyIdToken(token, clientId, _clientSecret, now
     throw new Error("INVALID_SHOPIFY_SESSION:SHOP_CLAIMS_INVALID");
   }
   const shop = dest.hostname.toLowerCase();
-  if (!/^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$/.test(shop) ||
+  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) ||
       dest.protocol !== "https:" || issuer.protocol !== "https:" ||
       issuer.hostname.toLowerCase() !== shop ||
-      !/^\\/admin\\/?$/.test(issuer.pathname) ||
+      !/^\/admin\/?$/.test(issuer.pathname) ||
       (dest.pathname !== "/" && dest.pathname !== "")) {
     throw new Error("INVALID_SHOPIFY_SESSION:SHOP_CLAIMS_INVALID");
   }
