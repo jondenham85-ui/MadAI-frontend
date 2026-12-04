@@ -5,7 +5,7 @@ import BusinessSalesPage from '@/components/business/BusinessSalesPage';
 import CjSourcingPanel from '@/components/shopify/CjSourcingPanel';
 import ShopifyDraftProductForm from '@/components/shopify/ShopifyDraftProductForm';
 import { useUser } from '@/context/UserContext';
-import { getAccessToken } from '@/lib/supabase';
+import { getFunctionAuthHeaders } from '@/lib/supabase';
 
 const SHOPIFY_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-shopify';
 const IS_PREVIEW = process.env.NEXT_PUBLIC_MADSI_PREVIEW_MODE === 'true';
@@ -30,9 +30,8 @@ export default function BusinessPage() {
 
  const request = useCallback(async (path:string, method:'GET'|'POST'='GET', shopifyIdToken?:string) => {
   if(IS_PREVIEW) return path==='/status' ? {connected:false,connection:null,preview:true} : {error:'Shopify operations are disabled in preview.'};
-  const token=await getAccessToken();
-  if(!token) throw new Error('Your MADSI session expired. Sign in again.');
-  const response=await fetch(SHOPIFY_URL+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify(path==='/oauth/start'?{shop:'uunwqe-eu.myshopify.com'}:{})}:{}),cache:'no-store'});
+  const authHeaders = await getFunctionAuthHeaders();
+  const response=await fetch(SHOPIFY_URL+path,{method,headers:{...authHeaders,...(shopifyIdToken?{'x-shopify-id-token':shopifyIdToken}:{})},...(method==='POST'?{body:JSON.stringify(path==='/oauth/start'?{shop:'uunwqe-eu.myshopify.com'}:{})}:{}),cache:'no-store'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw Object.assign(new Error(data.error||'MADSI could not reach Shopify.'), {
    retryShopifySession: path==='/connect' && response.status===401 && response.headers.get('X-Shopify-Retry-Invalid-Session-Request')==='1',
@@ -73,9 +72,8 @@ export default function BusinessPage() {
     setNotice('MAD Warehouse connection verified. MADSI refreshed the store session when needed.');
     return;
    }
-   const token=await getAccessToken();
-   if(!token)throw new Error('Your MADSI session expired. Sign in again.');
-   const response=await fetch(SHOPIFY_URL+'/oauth/start',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({shop:'uunwqe-eu.myshopify.com'}),cache:'no-store'});
+   const authHeaders=await getFunctionAuthHeaders();
+   const response=await fetch(SHOPIFY_URL+'/oauth/start',{method:'POST',headers:authHeaders,body:JSON.stringify({shop:'uunwqe-eu.myshopify.com'}),cache:'no-store'});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||typeof result.authorization_url!=='string')throw new Error(result.error||'MADSI could not start secure Shopify authorization.');
    window.location.assign(result.authorization_url);

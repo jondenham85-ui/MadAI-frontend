@@ -89,6 +89,14 @@ export async function getAccessToken(): Promise<string | null> {
   if (session.expires_at > Math.floor(Date.now() / 1000) + 60) return session.access_token;
   return (await refreshSession(session.access_token))?.access_token ?? null;
 }
+
+/** Build the required headers for authenticated Supabase Edge Function calls. */
+export async function getFunctionAuthHeaders(): Promise<Record<string, string>> {
+  const { key } = config();
+  const token = await getAccessToken();
+  if (!token) throw new SupabaseAuthError(401, 'Your MADSI session expired. Sign in again.');
+  return { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+}
 export async function signOut() {
   const session = read();
   try { if (session?.access_token) await request('/logout', undefined, session.access_token); }

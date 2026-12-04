@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { getAccessToken } from '@/lib/supabase';
+import { getFunctionAuthHeaders } from '@/lib/supabase';
 
 const CJ_APP = 'https://uunwqe-eu.myshopify.com/admin/api_permissions/786046943280/redirect';
 const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
@@ -20,11 +20,10 @@ export default function CjSourcingPanel({ endpoint, disabled }: { endpoint: stri
     if (disabled || busy) return;
     setBusy(true); setError(''); setReport(null);
     try {
-      const token = await getAccessToken();
-      if (!token) throw new Error('Sign in to MADSI again.');
+      const authHeaders = await getFunctionAuthHeaders();
       const res = await fetch(`${endpoint}/supplier-scan`, {
         method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(65_000),
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ mode, zip }),
       });
       const data = await res.json();

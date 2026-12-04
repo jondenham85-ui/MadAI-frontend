@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { getAccessToken } from '@/lib/supabase';
+import { getFunctionAuthHeaders } from '@/lib/supabase';
 
 type CreatedProduct = { id: string; title: string; status: string };
 
@@ -19,11 +19,10 @@ export default function ShopifyDraftProductForm({ endpoint, disabled }: { endpoi
     if (disabled || busy) return;
     setBusy(true); setError(''); setCreated(null);
     try {
-      const token = await getAccessToken();
-      if (!token) throw new Error('Your MADSI session expired. Sign in again.');
+      const authHeaders = await getFunctionAuthHeaders();
       const response = await fetch(`${endpoint}/products`, {
         method: 'POST', cache: 'no-store',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ title, vendor, productType, descriptionHtml: description }),
       });
       const data = await response.json().catch(() => ({}));
