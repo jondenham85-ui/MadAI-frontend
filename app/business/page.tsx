@@ -46,11 +46,27 @@ export default function BusinessPage() {
   if(needsReauthorization) setNotice('Your previous Shopify authorization expired. Select Reconnect MAD Warehouse to securely authorize again from MADSI.');
   if(status.connected){
    setReauthorizationRequired(false);
-   const [p,o,l,f]=await Promise.all([request('/products'),request('/orders'),request('/locations'),request('/fulfillment-orders')]);
+   // Core store data must not be blocked by optional fulfillment access.
+   // Shopify may deny fulfillmentOrders unless the store has granted one of
+   // the fulfillment read scopes; keep products, orders, and locations usable.
+   const [p,o,l] = await Promise.all([
+    request('/products'),
+    request('/orders'),
+    request('/locations'),
+   ]);
    setProducts(Array.isArray(p.products)?p.products:[]);
    setOrders(Array.isArray(o.orders)?o.orders:[]);
    setLocations(Array.isArray(l.locations)?l.locations:[]);
-   setFulfillmentOrders(Array.isArray(f.fulfillmentOrders)?f.fulfillmentOrders:[]);
+   try {
+    const f = await request('/fulfillment-orders');
+    setFulfillmentOrders(Array.isArray(f.fulfillmentOrders)?f.fulfillmentOrders:[]);
+   } catch (fulfillmentError) {
+    setFulfillmentOrders([]);
+    const message = fulfillmentError instanceof Error ? fulfillmentError.message : '';
+    setNotice(message.includes('fulfillment read permission')
+     ? 'Products, orders, and locations are connected. Fulfillment details are unavailable because Shopify has not granted fulfillment read access; this does not affect catalog or order access.'
+     : 'Products, orders, and locations are connected. Fulfillment details could not be loaded right now.');
+   }
   }
  },[request]);
  useEffect(()=>{
