@@ -58,13 +58,9 @@ export default function BusinessPage() {
    setProducts(Array.isArray(p.products)?p.products:[]);
    setOrders(Array.isArray(o.orders)?o.orders:[]);
    const notices:string[] = [];
-   try {
-    const l = await request('/locations');
-    setLocations(Array.isArray(l.locations)?l.locations:[]);
-   } catch {
-    setLocations([]);
-    notices.push('Location details are unavailable because Shopify denied location access; catalog and orders remain connected.');
-   }
+   // Location details are not required for catalog or order operations.
+   // Skip this endpoint until Shopify grants the optional read_locations scope.
+   setLocations([]);
    try {
     const f = await request('/fulfillment-orders');
     setFulfillmentOrders(Array.isArray(f.fulfillmentOrders)?f.fulfillmentOrders:[]);
