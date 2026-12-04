@@ -59,6 +59,7 @@ export default function HomePage(){
    <div className="nx-home-actions"><a className="nx-primary-cta" href="/pricing">Compare all plans <b>↗</b></a><a className="nx-secondary-cta" href={startHref}> {user?'Go to workspace':'Start with Free'} </a></div>
   </section>
   <section className="nx-home-banner"><div><small>THE MADSI BUSINESS STARTER KIT · $19 ONE-TIME</small><h2>Turn a good idea into a real business.</h2><p>Get the 30-day launch workbook, customer discovery tools, pricing worksheets and ready-to-use AI prompts. Digital download. No subscription.</p></div><a href="/starter-kit">Explore the starter kit <b>↗</b></a></section>
+  <section className="nx-home-banner"><div><small>BUSINESS SERVICES · FROM $49</small><h2>Get practical help moving your business forward.</h2><p>Choose a website and lead checkup, a focused launch plan, or a deeper growth starter package. Each purchase is reviewed and fulfilled by the MADSI team.</p></div><a href="/services">Explore business services <b>↗</b></a></section>
   <section className="nx-home-bottom"><div><small>YOUR NEXT CHAPTER STARTS HERE</small><h2>Bring the ambition.<br/><span>Build the next step.</span></h2></div><a href={startHref}>{user?'Enter MADSI':'Get started free'} ↗</a></section>
   <footer className="nx-home-footer"><a href="/">MADSI <small>MAD SYNTHETIC INTELLIGENCE</small></a><div><a href="/synth">Workspace</a><a href="#systems">Capabilities</a><a href="/pricing">Plans</a><a href="/developers">Developers</a><a href="/login">Sign in</a></div></footer>
  </main></>;
