@@ -49,24 +49,33 @@ export default function BusinessPage() {
    // Core store data must not be blocked by optional fulfillment access.
    // Shopify may deny fulfillmentOrders unless the store has granted one of
    // the fulfillment read scopes; keep products, orders, and locations usable.
-   const [p,o,l] = await Promise.all([
+   // Catalog and orders are the essential store data. Locations and
+   // fulfillment are optional capabilities and must never block them.
+   const [p,o] = await Promise.all([
     request('/products'),
     request('/orders'),
-    request('/locations'),
    ]);
    setProducts(Array.isArray(p.products)?p.products:[]);
    setOrders(Array.isArray(o.orders)?o.orders:[]);
-   setLocations(Array.isArray(l.locations)?l.locations:[]);
+   const notices:string[] = [];
+   try {
+    const l = await request('/locations');
+    setLocations(Array.isArray(l.locations)?l.locations:[]);
+   } catch {
+    setLocations([]);
+    notices.push('Location details are unavailable because Shopify denied location access; catalog and orders remain connected.');
+   }
    try {
     const f = await request('/fulfillment-orders');
     setFulfillmentOrders(Array.isArray(f.fulfillmentOrders)?f.fulfillmentOrders:[]);
    } catch (fulfillmentError) {
     setFulfillmentOrders([]);
     const message = fulfillmentError instanceof Error ? fulfillmentError.message : '';
-    setNotice(message.includes('fulfillment read permission')
-     ? 'Products, orders, and locations are connected. Fulfillment details are unavailable because Shopify has not granted fulfillment read access; this does not affect catalog or order access.'
-     : 'Products, orders, and locations are connected. Fulfillment details could not be loaded right now.');
+    notices.push(message.includes('fulfillment read permission')
+     ? 'Fulfillment details are unavailable because Shopify has not granted fulfillment read access.'
+     : 'Fulfillment details could not be loaded right now.');
    }
+   setNotice(notices.length ? 'Shopify connected. Products and orders loaded. ' + notices.join(' ') : 'Shopify connected. Products, orders, locations, and fulfillment data loaded.');
   }
  },[request]);
  useEffect(()=>{
