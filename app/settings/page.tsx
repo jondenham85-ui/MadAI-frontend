@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import NexusWorkspace from '@/components/layout/NexusWorkspace';
 import {useUser} from '@/context/UserContext';
 import {logout} from '@/services/auth';
-import {getAccessToken} from '@/lib/supabase';
+import {getAccessToken,getFunctionAuthHeaders} from '@/lib/supabase';
 
 const GITHUB_CONNECT_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-github-connect';
 const SHOPIFY_CONNECT_URL = 'https://rcetiocftggebqzfuncd.supabase.co/functions/v1/madsi-shopify';
@@ -61,11 +61,10 @@ export default function SettingsPage(){
   event.preventDefault();
   setSavingShopifySecret(true);setError('');setShopifyMessage('');
   try{
-   const token=await getAccessToken();
-   if(!token)throw new Error('Your MADSI session expired. Sign in again before saving the Shopify credential.');
+   const authHeaders=await getFunctionAuthHeaders();
    const response=await fetch(SHOPIFY_CONNECT_URL+'/save-secret',{
     method:'POST',
-    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    headers:authHeaders,
     body:JSON.stringify({client_secret:shopifySecret}),
     cache:'no-store',
    });
