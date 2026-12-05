@@ -38,7 +38,7 @@ export default function HomePage(){
   </section>
   <section id="bot-workforce" className="nx-capabilities nx-workforce">
    <div className="nx-section-title"><div><small>THE MADSI FARMERS</small><h2>Specialists at work.<br/><span>One intelligence in command.</span></h2></div><p>MADSI's specialist Farmers work together to research, create, analyze and move real work forward.</p></div>
-   <div className="nx-farmer-grid">
+   <div className="nx-bot-grid">
     {[
      {n:'01',symbol:'◈',name:'MADSI Commander',role:'ORCHESTRATION',copy:'Routes goals to the right specialists, coordinates work and brings back one clear result.'},
      {n:'02',symbol:'⌁',name:'Revenue Farmer',role:'GROWTH & SALES',copy:'Finds opportunities, prepares offers and organizes your sales pipeline.'},
@@ -46,10 +46,10 @@ export default function HomePage(){
      {n:'04',symbol:'◎',name:'Research Farmer',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
      {n:'05',symbol:'⛭',name:'Engineer Farmer',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and verifies proposed fixes.'},
      {n:'06',symbol:'▦',name:'Operations Farmer',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
-    ].map(bot=><article className="nx-farmer-card" key={bot.n}>
-     <div className="nx-farmer-top"><span>{bot.n} / FARMER</span><span> MADSI FARMERS</span></div>
-     <div className="nx-farmer-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{bot.symbol}</b><em/></div>
-     <small className="nx-farmer-role">{bot.role}</small><h3>{bot.name}</h3><p>{bot.copy}</p>
+    ].map(bot=><article className="nx-bot-card" key={bot.n}>
+     <div className="nx-bot-top"><span>{bot.n} / FARMER</span><span> MADSI FARMERS</span></div>
+     <div className="nx-bot-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{bot.symbol}</b><em/></div>
+     <small className="nx-bot-role">{bot.role}</small><h3>{bot.name}</h3><p>{bot.copy}</p>
     </article>)}
    </div>
    <div className="nx-workforce-foot"><span>ONE SHARED MISSION · CLEAR PERMISSIONS · HUMAN OVERSIGHT</span><a href={startHref}>Explore MADSI workspace ↗</a></div>
