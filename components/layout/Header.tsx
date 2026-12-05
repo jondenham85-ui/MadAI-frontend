@@ -24,7 +24,7 @@ export default function Header() {
     { href: '/synth', label: 'Chat' },
     { href: '/intelligence', label: 'Intelligence' },
     { href: '/workspace', label: 'Workspace' },
-    { href: '/agents', label: 'Agents' },
+    { href: '/agents', label: 'Farmers' },
     { href: '/business', label: 'Business' },
     { href: '/pricing', label: 'Plans' },
   ];
