@@ -46,7 +46,7 @@ export default function HomePage(){
      {n:'04',symbol:'◎',name:'Research Farmer',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
      {n:'05',symbol:'⛭',name:'Engineer Farmer',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and verifies proposed fixes.'},
      {n:'06',symbol:'▦',name:'Operations Farmer',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
-    ].map(bot=><article className="nx-bot-card" key={farmer.n}>
+    ].map(farmer=><article className="nx-bot-card" key={farmer.n}>
      <div className="nx-bot-top"><span>{farmer.n} / FARMER</span><span> MADSI FARMERS</span></div>
      <div className="nx-bot-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{farmer.symbol}</b><em/></div>
      <small className="nx-bot-role">{farmer.role}</small><h3>{farmer.name}</h3><p>{farmer.copy}</p>
