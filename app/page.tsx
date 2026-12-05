@@ -37,19 +37,19 @@ export default function HomePage(){
    <div className="nx-feature-grid">{features.map(f=><article key={f.n}><div className="nx-feature-meta"><span>{f.n} / MODULE</span><span>{f.tag}</span></div><div className="nx-feature-icon">{f.icon}</div><h3>{f.title}</h3><p>{f.copy}</p><a href={startHref}>Explore in MADSI ↗</a></article>)}</div>
   </section>
   <section id="bot-workforce" className="nx-capabilities nx-workforce">
-   <div className="nx-section-title"><div><small>THE MADSI BOT WORKFORCE</small><h2>Specialists at work.<br/><span>One intelligence in command.</span></h2></div><p>Purpose-built AI workers coordinated by MADSI to research, create, analyze and move real work forward.</p></div>
-   <div className="nx-bot-grid">
+   <div className="nx-section-title"><div><small>THE MADSI FARMERS</small><h2>Specialists at work.<br/><span>One intelligence in command.</span></h2></div><p>MADSI's specialist Farmers work together to research, create, analyze and move real work forward.</p></div>
+   <div className="nx-farmer-grid">
     {[
      {n:'01',symbol:'◈',name:'MADSI Commander',role:'ORCHESTRATION',copy:'Routes goals to the right specialists, coordinates work and brings back one clear result.'},
-     {n:'02',symbol:'⌁',name:'Revenue Bot',role:'GROWTH & SALES',copy:'Finds opportunities, prepares offers and organizes your sales pipeline.'},
-     {n:'03',symbol:'⌘',name:'Builder Bot',role:'WEB & SOFTWARE',copy:'Helps create websites, applications, landing pages and code.'},
-     {n:'04',symbol:'◎',name:'Research Bot',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
-     {n:'05',symbol:'⛭',name:'Engineer Bot',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and verifies proposed fixes.'},
-     {n:'06',symbol:'▦',name:'Operations Bot',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
-    ].map(bot=><article className="nx-bot-card" key={bot.n}>
-     <div className="nx-bot-top"><span>{bot.n} / SPECIALIST</span><span> MADSI WORKFORCE</span></div>
-     <div className="nx-bot-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{bot.symbol}</b><em/></div>
-     <small className="nx-bot-role">{bot.role}</small><h3>{bot.name}</h3><p>{bot.copy}</p>
+     {n:'02',symbol:'⌁',name:'Revenue Farmer',role:'GROWTH & SALES',copy:'Finds opportunities, prepares offers and organizes your sales pipeline.'},
+     {n:'03',symbol:'⌘',name:'Builder Farmer',role:'WEB & SOFTWARE',copy:'Helps create websites, applications, landing pages and code.'},
+     {n:'04',symbol:'◎',name:'Research Farmer',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
+     {n:'05',symbol:'⛭',name:'Engineer Farmer',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and verifies proposed fixes.'},
+     {n:'06',symbol:'▦',name:'Operations Farmer',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
+    ].map(bot=><article className="nx-farmer-card" key={bot.n}>
+     <div className="nx-farmer-top"><span>{bot.n} / FARMER</span><span> MADSI FARMERS</span></div>
+     <div className="nx-farmer-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{bot.symbol}</b><em/></div>
+     <small className="nx-farmer-role">{bot.role}</small><h3>{bot.name}</h3><p>{bot.copy}</p>
     </article>)}
    </div>
    <div className="nx-workforce-foot"><span>ONE SHARED MISSION · CLEAR PERMISSIONS · HUMAN OVERSIGHT</span><a href={startHref}>Explore MADSI workspace ↗</a></div>
