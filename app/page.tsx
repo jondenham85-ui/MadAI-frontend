@@ -42,10 +42,11 @@ export default function HomePage(){
     {[
      {n:'01',symbol:'◈',name:'MADSI Commander',role:'ORCHESTRATION',copy:'Routes goals to the right specialists, coordinates work and brings back one clear result.'},
      {n:'02',symbol:'⌁',name:'Revenue Farmer',role:'GROWTH & SALES',copy:'Researches potential opportunities and helps prepare offers, outreach drafts and a sales pipeline. It does not guarantee sales or revenue.'},
-     {n:'03',symbol:'⌘',name:'Builder Farmer',role:'WEB & SOFTWARE',copy:'Helps create websites, applications, landing pages and code.'},
-     {n:'04',symbol:'◎',name:'Research Farmer',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
-     {n:'05',symbol:'⛭',name:'Engineer Farmer',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and explains proposed fixes for you to inspect before applying.'},
-     {n:'06',symbol:'▦',name:'Operations Farmer',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
+     {n:'03',symbol:'◇',name:'Product Farmer',role:'PRODUCT & SUPPLIERS',copy:'Evaluates product demand, supplier reliability, quality, shipping, costs and realistic margins before recommending products.'},
+     {n:'04',symbol:'⌘',name:'Builder Farmer',role:'WEB & SOFTWARE',copy:'Helps create websites, applications, landing pages and code.'},
+     {n:'05',symbol:'◎',name:'Research Farmer',role:'DISCOVERY & INSIGHT',copy:'Researches markets, competitors, trends and useful answers.'},
+     {n:'06',symbol:'⛭',name:'Engineer Farmer',role:'QUALITY & REPAIR',copy:'Reviews work, investigates errors and explains proposed fixes for you to inspect before applying.'},
+     {n:'07',symbol:'▦',name:'Operations Farmer',role:'WORKFLOWS',copy:'Keeps projects, tasks, handoffs and progress organized.'}
     ].map(farmer=><article className="nx-bot-card" key={farmer.n}>
      <div className="nx-bot-top"><span>{farmer.n} / FARMER</span><span> MADSI FARMERS</span></div>
      <div className="nx-bot-holo" aria-hidden="true"><i className="nx-holo-ring"/><i className="nx-holo-ring nx-holo-ring-two"/><b>{farmer.symbol}</b><em/></div>
