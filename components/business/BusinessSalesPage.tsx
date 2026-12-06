@@ -8,7 +8,7 @@ const plans = [
     name: 'Business Team',
     price: '$99',
     interval: 'month',
-    description: 'For small businesses and growing teams that need more daily work capacity.',
+    description: 'For a business owner or individual operator who needs more daily work capacity.',
     tasks: '500 tasks per user, per day',
     features: ['Unlimited daily chat', 'Recurring AI workflows', 'Business and research assistance', 'Code, website and creative generation', 'Secure Stripe subscription checkout'],
     featured: true,
@@ -18,9 +18,9 @@ const plans = [
     name: 'Business Scale',
     price: '$299',
     interval: 'month',
-    description: 'For high-volume operations that run more work through MADSI every day.',
+    description: 'For individual operators with high-volume daily workloads.',
     tasks: '2,000 tasks per user, per day',
-    features: ['Everything in Business Team', 'Higher task capacity for each user', 'Recurring AI workflows', 'Support for heavier operating workloads'],
+    features: ['Everything in Business Team', 'Higher task capacity for each user', 'Recurring AI workflows', 'Support for heavier individual workloads'],
     featured: false,
   },
 ];
@@ -36,7 +36,7 @@ export default function BusinessSalesPage() {
           <p className="text-xs font-semibold tracking-[.28em] text-teal-300">MADSI / BUSINESS</p>
           <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-6xl">Put your business work in motion.</h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            Bring research, planning, writing, coding, website creation and repeatable workflows into one AI workspace—with specialist agents ready to help.
+            Use one workspace for research, planning, writing, coding, website creation and repeatable workflows. MADSI coordinates specialist Farmers while you review the work and stay in control.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href={checkoutHref("business_team")} className="rounded-xl bg-teal-300 px-6 py-3 font-semibold text-slate-950 transition hover:bg-teal-200">{loading ? "Loading…" : user ? "Continue with Business Team · $99/mo" : "Start Business Team · $99/mo"}</a>
@@ -67,7 +67,7 @@ export default function BusinessSalesPage() {
           <div><h3 className="font-semibold text-teal-200">You stay in control</h3><p className="mt-2 text-sm leading-6 text-slate-400">Review outputs and approve consequential actions. MADSI does not promise revenue or automatically publish work.</p></div>
         </section>
         <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-5 text-slate-500">
-          Business plan limits are per user. Shared team workspaces and seat management are not included in this release. Recurring workflows may require approval before an agent executes. Subscriptions renew until cancelled; applicable tax is shown before payment.
+          Business Team and Business Scale limits apply per user. Despite the plan names, shared team workspaces and seat management are not included in this release; each account uses its own workspace. Recurring workflows wait for approval before scheduled execution. Generated websites and code are deliverables to review, not automatic publication. MADSI does not guarantee revenue or business results. Subscriptions renew until cancelled; applicable tax is shown before payment.
         </p>
       </div>
     </main>
