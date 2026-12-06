@@ -1,0 +1,4 @@
+project_id = "rcetiocftggebqzfuncd"
+
+[functions.madsi-api]
+verify_jwt = false
