@@ -20,12 +20,17 @@ export default function Header() {
   }
 
   const closeMenu = () => setOpen(false);
-  const links = [
+  // Keep the public navigation focused on discovery and signup. Workspace
+  // destinations are shown only after a session exists, with Chat first.
+  const links = user ? [
     { href: '/synth', label: 'Chat' },
-    { href: '/intelligence', label: 'Intelligence' },
-    { href: '/workspace', label: 'Workspace' },
     { href: '/agents', label: 'Farmers' },
+    { href: '/workspace', label: 'Workspace' },
     { href: '/business', label: 'Business' },
+    { href: '/intelligence', label: 'Intelligence' },
+    { href: '/pricing', label: 'Plans' },
+  ] : [
+    { href: '/#systems', label: 'Explore MADSI' },
     { href: '/pricing', label: 'Plans' },
   ];
 
