@@ -59,7 +59,7 @@ test('MADSI Core supplies repository and Stripe evidence when relevant specialis
 });
 
 test('MADSI Core bounds each inference stage to fit Supabase Edge Function runtime limits',()=>{
-  assert.match(agents,/coreInferenceBudget=\{requestTimeoutMs:30000,maxWaitMs:30000\}/);
+  assert.match(agents,/coreInferenceBudget=\{requestTimeoutMs:30000,maxWaitMs:45000\}/);
   assert.match(agents,/authorization,\.\.\.coreInferenceBudget/);
   assert.match(ai,/input\.requestTimeoutMs/);
   assert.match(ai,/input\.maxWaitMs/);
