@@ -18,6 +18,7 @@ test('iPhone and iPad users receive manual Safari Add to Home Screen steps',()=>
   assert.match(prompt,/iPad\|iPhone\|iPod/);
   assert.match(prompt,/open MADSI in Safari, tap Share/);
   assert.match(prompt,/Add to Home Screen/);
+  assert.match(prompt,/navigator\.serviceWorker\.register\('\/sw\.js'\)/);
 });
 
 test('native installation is offered only when the browser supplies its install event',()=>{
