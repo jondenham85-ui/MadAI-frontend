@@ -496,7 +496,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
           const referenceContext=referenceSections.join('\n\n').slice(0,contextBudget);
           const promptText=fixedPrefix+'\n\n'+referenceContext+'\n\n'+fixedSuffix;
           if(promptText.length>16000)throw fault(500,'Agent request exceeded the shared MADSI Core prompt limit',{code:'MADSI_AGENT_PROMPT_BUDGET_BREACH'});
-          const coreInferenceBudget={requestTimeoutMs:30000,maxWaitMs:30000};
+          const coreInferenceBudget={requestTimeoutMs:30000,maxWaitMs:45000};
           const inferenceContext='The agent receives a read-only snapshot of the authenticated account portfolio and source files, plus approved fresh knowledge and a deterministic local calculator result when the owner request contains a supported arithmetic expression. It may analyze and generate code/artifacts. It may request only the first-party project generator for an existing project explicitly named by the owner; that generator enforces ownership and usage limits, and the result is independently checked. No other external action tools are available. Never claim a project was changed unless the verified projectBuildResult says completed; never claim a project was browser-tested or deployed.';
           const account={name:profiles[0].name,role:profiles[0].role};
           let output;
