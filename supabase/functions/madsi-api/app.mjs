@@ -178,7 +178,7 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       const admin=service();
       const executionKey=job.execution_request_id||job.request_id;
       const startedAt=new Date().toISOString();
-      const leaseExpiresAt=new Date(Date.now()+180000).toISOString();
+      const leaseExpiresAt=new Date(Date.now()+120000).toISOString();
       const claim=await admin.from('ai_task_jobs').update({status:'processing',started_at:startedAt,updated_at:startedAt,lease_expires_at:leaseExpiresAt,attempt_count:(job.attempt_count||0)+1}).eq('id',job.id).eq('user_id',uid).eq('status','queued').select('id,status,request_id,execution_request_id,prompt,timezone,attempt_count,updated_at,lease_expires_at').maybeSingle();
       if(claim.error)throw new Error('Task claim could not be saved.');
       if(!claim.data)return null;
