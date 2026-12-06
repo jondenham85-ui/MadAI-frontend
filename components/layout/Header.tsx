@@ -24,7 +24,7 @@ export default function Header() {
     { href: '/synth', label: 'Chat' },
     { href: '/intelligence', label: 'Intelligence' },
     { href: '/workspace', label: 'Workspace' },
-    { href: '/agents', label: 'Agents' },
+    { href: '/agents', label: 'Farmers' },
     { href: '/business', label: 'Business' },
     { href: '/pricing', label: 'Plans' },
   ];
@@ -42,7 +42,7 @@ export default function Header() {
           </svg>
         </button>
         <nav id="primary-nav" className={`mad-navigation ${open ? 'is-open' : ''}`} aria-label="Main navigation" onClick={closeMenu}>
-          {links.map(link => <a key={link.href} href={link.href} className={link.href === '/business' ? 'mad-business-link' : undefined}>{link.label}</a>)}
+          {links.map(link => <a key={link.href} href={link.href} className={link.href === '/business' ? 'mad-business-link' : link.href === '/agents' ? 'mad-farmers-link' : undefined}>{link.label}</a>)}
           {user?.role === 'OWNER' && <a href="/admin">Owner dashboard</a>}
           {user && <a href="/settings">Settings</a>}
           {loading ? <span className="mad-muted">Checking session…</span> : user ? (
