@@ -10,6 +10,7 @@ export default function InstallPrompt() {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [standalone, setStandalone] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const ua = window.navigator.userAgent;
@@ -19,6 +20,7 @@ export default function InstallPrompt() {
       Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
     setIos(isIos);
     setStandalone(isStandalone);
+    setReady(true);
 
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
@@ -44,7 +46,7 @@ export default function InstallPrompt() {
     }
   }
 
-  if (standalone) return null;
+  if (!ready || standalone) return null;
 
   const instructions = ios
     ? 'On iPhone or iPad, open MADSI in Safari, tap Share, choose “Add to Home Screen,” then tap Add.'
