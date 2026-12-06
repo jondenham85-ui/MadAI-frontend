@@ -2,6 +2,7 @@ export class ApiFault extends Error {
   constructor(status,message,extra={}){super(message);this.name='ApiFault';this.status=status;this.payload={error:message,...extra};}
 }
 const fail=(status,message,extra)=>{throw new ApiFault(status,message,extra);};
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 export async function askAI({getEnv,fetchImpl=fetch,...input}){
   let baseUrl=getEnv('SUPABASE_URL')||'';
@@ -44,21 +45,39 @@ export async function askAI({getEnv,fetchImpl=fetch,...input}){
     const jobId=data.job.id;
     const deadline=Date.now()+maxWaitMs;
     let completed=false;
+    let pollFailureCount=0;
     while(Date.now()<deadline){
       let poll;
       try{
         poll=await fetchImpl(baseUrl+'/functions/v1/madsi-api/api/tasks/'+encodeURIComponent(jobId),{
           method:'GET',
           headers:{'apikey':apiKey,'Authorization':authorization,'Accept':'application/json'},
-          signal:AbortSignal.timeout(10000),
+          signal:AbortSignal.timeout(Math.max(1000,Math.min(10000,deadline-Date.now()))),
           cache:'no-store'
         });
       }catch(error){
-        if(error?.name==='AbortError'||error?.name==='TimeoutError')fail(504,'MADSI task status check timed out',{code:'MADSI_TASK_STATUS_TIMEOUT',stage:'task_poll',requestKey});
-        fail(503,'MADSI task status is temporarily unavailable',{code:'MADSI_TASK_STATUS_UNAVAILABLE',stage:'task_poll',requestKey});
+        const timedOut=error?.name==='AbortError'||error?.name==='TimeoutError';
+        pollFailureCount++;
+        console.warn('MADSI_AGENT_TASK_POLL_RETRY',{requestKey,pollFailureCount,failure:timedOut?'poll_timeout':'poll_transport_error'});
+        if(pollFailureCount>3){
+          if(timedOut)fail(504,'MADSI task status checks repeatedly timed out',{code:'MADSI_TASK_STATUS_TIMEOUT',stage:'task_poll',requestKey});
+          fail(503,'MADSI task status is temporarily unavailable',{code:'MADSI_TASK_STATUS_UNAVAILABLE',stage:'task_poll',requestKey});
+        }
+        await wait(Math.min(250*2**(pollFailureCount-1),2000,Math.max(0,deadline-Date.now())));
+        continue;
+      }
+      if(poll.status===429||poll.status>=500){
+        pollFailureCount++;
+        console.warn('MADSI_AGENT_TASK_POLL_RETRY',{requestKey,pollFailureCount,failure:'poll_http_transient',httpStatus:poll.status});
+        if(pollFailureCount>3)fail(503,'MADSI task status is temporarily unavailable',{code:'MADSI_TASK_STATUS_UNAVAILABLE',stage:'task_poll',upstreamStatus:poll.status,requestKey});
+        const retryAfter=Number(poll.headers?.get?.('retry-after'));
+        const backoff=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,2000):Math.min(250*2**(pollFailureCount-1),2000);
+        await wait(Math.min(backoff,Math.max(0,deadline-Date.now())));
+        continue;
       }
       const state=await poll.json().catch(()=>({}));
-      if(!poll.ok)fail(poll.status>=500?503:poll.status,typeof state?.error==='string'?state.error:'MADSI task status request failed',{code:typeof state?.code==='string'?state.code:'MADSI_TASK_STATUS_FAILED',stage:'task_poll',upstreamStatus:poll.status,requestKey});
+      if(!poll.ok)fail(poll.status,typeof state?.error==='string'?state.error:'MADSI task status request failed',{code:typeof state?.code==='string'?state.code:'MADSI_TASK_STATUS_FAILED',stage:'task_poll',upstreamStatus:poll.status,requestKey});
+      pollFailureCount=0;
       const job=state?.job;
       if(job?.status==='completed'&&typeof job?.result?.answer==='string'&&job.result.answer.trim()){
         data=job.result;
@@ -67,7 +86,7 @@ export async function askAI({getEnv,fetchImpl=fetch,...input}){
       }
       if(job?.status==='failed')fail(Number.isInteger(job.errorStatus)&&job.errorStatus>=400?job.errorStatus:503,typeof job.errorMessage==='string'?job.errorMessage:'MADSI could not complete the queued task',{code:typeof job.errorCode==='string'?job.errorCode:'MADSI_TASK_FAILED',stage:'task_execution',requestKey});
       if(!job||!['queued','processing'].includes(job.status))fail(502,'MADSI returned an invalid task status',{code:'MADSI_TASK_STATUS_INVALID',stage:'task_poll',requestKey});
-      await new Promise(resolve=>setTimeout(resolve,1000));
+      await wait(Math.min(1000,Math.max(0,deadline-Date.now())));
     }
     if(!completed)fail(504,'MADSI task is still processing. Refresh its saved status before retrying.',{code:'MADSI_TASK_TIMEOUT',stage:'task_poll',requestKey});
   }
