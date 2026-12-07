@@ -6,10 +6,13 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 };
 
+const DISMISS_KEY = 'madsi-install-prompt-dismissed';
+
 export default function InstallPrompt() {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [standalone, setStandalone] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -20,6 +23,11 @@ export default function InstallPrompt() {
       Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
     setIos(isIos);
     setStandalone(isStandalone);
+    try {
+      setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1');
+    } catch {
+      // Installation guidance remains usable when browser storage is unavailable.
+    }
     setReady(true);
 
     const onBeforeInstall = (event: Event) => {
@@ -32,6 +40,15 @@ export default function InstallPrompt() {
     }
     return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
   }, []);
+
+  function dismiss() {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(DISMISS_KEY, '1');
+    } catch {
+      // The current view is still dismissed if browser storage is unavailable.
+    }
+  }
 
   async function install() {
     if (!installEvent) return;
@@ -46,7 +63,7 @@ export default function InstallPrompt() {
     }
   }
 
-  if (!ready || standalone) return null;
+  if (!ready || standalone || dismissed) return null;
 
   const instructions = ios
     ? 'On iPhone or iPad, open MADSI in Safari, tap Share, choose “Add to Home Screen,” then tap Add.'
@@ -60,7 +77,10 @@ export default function InstallPrompt() {
         <strong>Add MADSI to your Home Screen</strong>
         <p>{instructions}</p>
       </div>
-      {installEvent && <button type="button" onClick={() => void install()}>Install MADSI</button>}
+      <div className="madsi-install-actions">
+        {installEvent && <button type="button" onClick={() => void install()}>Install MADSI</button>}
+        <button type="button" className="madsi-install-dismiss" aria-label="Dismiss install guidance" onClick={dismiss}>Dismiss</button>
+      </div>
     </aside>
   );
 }
