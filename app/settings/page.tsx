@@ -2,7 +2,6 @@
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import NexusWorkspace from '@/components/layout/NexusWorkspace';
-import InstallPrompt from '@/components/layout/InstallPrompt';
 import {useUser} from '@/context/UserContext';
 import {logout} from '@/services/auth';
 import {getAccessToken,getFunctionAuthHeaders} from '@/lib/supabase';
@@ -85,7 +84,6 @@ export default function SettingsPage(){
  const canManageIntegrations=user.role==='OWNER'||user.role==='ADMIN';
  return <NexusWorkspace><section className="nx-settings">
   <div className="nx-settings-heading"><div><small>ACCOUNT CONTROL</small><h1>Settings</h1><p>Manage your account details and access to MADSI.</p></div><span>PERSONAL WORKSPACE</span></div>
-  <InstallPrompt />
   <section className="nx-settings-card"><div className="nx-settings-card-title"><span>01 / PROFILE</span><h2>Your account</h2><p>Your current MADSI identity.</p></div><dl><div><dt>Name</dt><dd>{user.name||'Not provided'}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Account role</dt><dd>{user.role||'Member'}</dd></div></dl></section>
   <section className="nx-settings-card"><div className="nx-settings-card-title"><span>02 / PLAN</span><h2>Subscription</h2><p>Your current account plan.</p></div><div className="nx-plan-row"><div><small>CURRENT PLAN</small><strong>{user.plan||'Free'}</strong></div><a href="/pricing">View plans <b>↗</b></a></div></section>
   {canManageIntegrations&&<section className="nx-settings-card">
