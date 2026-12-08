@@ -8,10 +8,9 @@ const settings=fs.readFileSync(path.join(root,'app/settings/page.tsx'),'utf8');
 const prompt=fs.readFileSync(path.join(root,'components/layout/InstallPrompt.tsx'),'utf8');
 const styles=fs.readFileSync(path.join(root,'app/mobile-navigation.css'),'utf8');
 
-test('MADSI install guidance is shown in Settings, not as a site-wide interruption',()=>{
+test('MADSI install guidance does not interrupt users in Settings or across the site',()=>{
   assert.equal(layout.includes('InstallPrompt'),false);
-  assert.ok(settings.includes("import InstallPrompt from '@/components/layout/InstallPrompt'"));
-  assert.ok(settings.includes('<InstallPrompt />'));
+  assert.equal(settings.includes('InstallPrompt'),false);
 });
 
 test('iPhone and iPad users receive manual Safari Add to Home Screen steps',()=>{
