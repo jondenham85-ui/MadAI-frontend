@@ -81,3 +81,11 @@ test('MADSI calculator evaluates arithmetic deterministically without eval',asyn
   assert.deepEqual(evaluateMathRequest('What is 2 + (3 * 4)'),{expression:'2 + (3 * 4)',result:14,formatted:'14'});
   assert.equal(evaluateMathRequest('Tell me about MADSI'),null);
 });
+
+
+test('authenticated Farmers page uses the shared MADSI workspace navigation',()=>{
+  const page=fs.readFileSync(path.join(root,'app/agents/page.tsx'),'utf8');
+  assert.match(page,/import NexusWorkspace from '@\/components\/layout\/NexusWorkspace'/);
+  assert.match(page,/<NexusWorkspace><section className="mx-auto max-w-6xl space-y-6">/);
+  assert.match(page,/<\/section><\/NexusWorkspace>/);
+});
