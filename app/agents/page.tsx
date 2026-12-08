@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useUser } from '@/context/UserContext';
+import NexusWorkspace from '@/components/layout/NexusWorkspace';
 import { apiRequest } from '@/services/auth';
 import { getAccessToken } from '@/lib/supabase';
 import { OWNER_COMMANDS, requestAgents, readRun, type Agent, type Run } from '@/lib/owner-agents.mjs';
@@ -110,7 +111,7 @@ export default function AgentCommandCenter() {
   if (loading) return <main className="min-h-screen bg-black p-6 text-cyan-100" role="status">Restoring your account…</main>;
   if (!user) return <main className="min-h-screen bg-black p-6 text-cyan-100"><h1 className="text-3xl">Sign in to MADSI</h1><p>Sign in to access your Auth Agent.</p><a href="/login?next=/agents" className="underline">Sign in</a></main>;
   const isOwner = user.role === 'OWNER';
-  return <main className="min-h-screen bg-black p-4 text-cyan-100 sm:p-8"><div className="mx-auto max-w-6xl space-y-6">
+  return <NexusWorkspace><section className="mx-auto max-w-6xl space-y-6">
     <header><p className="eyebrow">MADSI / {isOwner ? 'OWNER COMMAND CENTER' : 'ACCOUNT SUPPORT'}</p><h1 className="text-3xl font-bold text-cyan-300">{isOwner ? 'Agent commands and execution history' : 'MADSI Auth Agent'}</h1><p className="mt-2 max-w-2xl text-slate-300">{isOwner ? 'Coordinate the agent team and review saved execution history.' : 'Get help with your own sign-in, email confirmation, Google sign-in, session, and account access.'}</p><nav className="mt-3 flex flex-wrap gap-5"><a href="/synth" className="underline">Synth Console</a>{isOwner && <><a href="/admin" className="underline">Owner dashboard</a><a href="/automations" className="underline">Automation Studio</a></>}</nav></header>
     {error&&<p className="mad-error" role="alert">{error}</p>}
     {!verified?<section className="mad-card"><p>Waiting for server confirmation and the deployed agent registry.</p><button disabled={busy} onClick={()=>void connect()}>{busy?'Checking…':'Retry connection'}</button></section>:<>
@@ -121,5 +122,5 @@ export default function AgentCommandCenter() {
       <section className="mad-card"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">Saved executions</h2><button disabled={busy} onClick={()=>void refresh().catch(failure=>setError(explain(failure)))}>Refresh saved state</button></div>{runs.length===0?<p>No saved executions were returned.</p>:<ul className="mt-4 space-y-3">{runs.map(run=><li key={run.id} className="break-words border-b border-cyan-950 pb-3"><button disabled={busy} onClick={()=>void inspect(run.id).catch(failure=>setError(explain(failure)))}>{run.agent} · {run.status.replaceAll('_',' ')} · {run.id}</button><p>{run.prompt}</p></li>)}</ul>}</section>
       {detail&&<section className="mad-card space-y-3"><h2 className="text-xl">{detail.run.agent} · {detail.run.status.replaceAll('_',' ')}</h2><p className="break-all">Run ID: {detail.run.id}</p>{detail.run.error&&<p className="mad-error">{detail.run.error}</p>}<div className="flex flex-wrap gap-3">{['PENDING','QUEUED','FAILED'].includes(detail.run.status)&&<button disabled={busy} onClick={()=>void execute(detail.run.id)}>Run / bounded retry</button>}{['PENDING','QUEUED','RUNNING','WAITING_FOR_AUTHORIZATION'].includes(detail.run.status)&&<button disabled={busy} onClick={()=>void cancel(detail.run.id)}>Cancel saved execution</button>}<button disabled={busy} onClick={()=>void inspect(detail.run.id).catch(failure=>setError(explain(failure)))}>Refresh this run</button></div><h3>Stored result</h3><pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{detail.run.result===undefined||detail.run.result===null?'No stored result yet.':JSON.stringify(detail.run.result,null,2)}</pre><h3>Execution logs</h3><pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{JSON.stringify(detail.events,null,2)}</pre></section>}
     </>}
-  </div></main>;
+  </section></NexusWorkspace>;
 }
