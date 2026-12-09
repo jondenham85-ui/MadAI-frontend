@@ -804,15 +804,15 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
         const rows=checked(await service().from('madsi_service_orders').select('*').order('created_at',{ascending:false}).limit(200));
         return reply(200,{success:true,orders:(rows||[]).map(camel)});
       }
-      const serviceOrderMatch=path.match(/^\\/admin\\/service-orders\\/([0-9a-f-]{36})$/i);
-      if(serviceOrderMatch&&req.method==='PATCH'){
+      const serviceOrderId=path.startsWith('/admin/service-orders/')?path.slice('/admin/service-orders/'.length):'';
+      if(serviceOrderId&&/^[0-9a-f-]{36}$/i.test(serviceOrderId)&&req.method==='PATCH'){
         const input=await jsonBody(req,12000),status=input.fulfillmentStatus;
         const allowed=new Set(['new','in_review','in_progress','delivered','canceled','refunded']);
         if(typeof status!=='string'||!allowed.has(status))reject(400,'Invalid service order status');
         if(input.ownerNotes!==undefined&&(typeof input.ownerNotes!=='string'||input.ownerNotes.length>4000))reject(400,'Internal notes must be 4000 characters or fewer');
         const changes={fulfillment_status:status,updated_at:new Date().toISOString()};
         if(input.ownerNotes!==undefined)changes.owner_notes=input.ownerNotes;
-        const row=checked(await service().from('madsi_service_orders').update(changes).eq('id',serviceOrderMatch[1]).select('*').maybeSingle());
+        const row=checked(await service().from('madsi_service_orders').update(changes).eq('id',serviceOrderId).select('*').maybeSingle());
         if(!row)reject(404,'Service order not found');
         return reply(200,{success:true,order:camel(row)});
       }
