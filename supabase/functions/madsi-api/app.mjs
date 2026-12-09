@@ -800,6 +800,22 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       if(profile.role!=='OWNER')reject(403,'Owner access required');
       if(req.method==='GET'&&path==='/admin/users'){const rows=checked(await db.from('profiles').select(FIELDS).order('created_at',{ascending:false}).limit(500));return reply(200,{success:true,users:(rows||[]).map(user)});}
       if(req.method==='GET'&&path==='/admin/directives'){const rows=checked(await db.from('directives').select('id,user_id,title,description,status,result,created_at,updated_at,user:profiles(id,name,email)').order('created_at',{ascending:false}).limit(500));return reply(200,{success:true,directives:(rows||[]).map(camel)});}
+      if(req.method==='GET'&&path==='/admin/service-orders'){
+        const rows=checked(await service().from('madsi_service_orders').select('*').order('created_at',{ascending:false}).limit(200));
+        return reply(200,{success:true,orders:(rows||[]).map(camel)});
+      }
+      const serviceOrderMatch=path.match(/^\\/admin\\/service-orders\\/([0-9a-f-]{36})$/i);
+      if(serviceOrderMatch&&req.method==='PATCH'){
+        const input=await jsonBody(req,12000),status=input.fulfillmentStatus;
+        const allowed=new Set(['new','in_review','in_progress','delivered','canceled','refunded']);
+        if(typeof status!=='string'||!allowed.has(status))reject(400,'Invalid service order status');
+        if(input.ownerNotes!==undefined&&(typeof input.ownerNotes!=='string'||input.ownerNotes.length>4000))reject(400,'Internal notes must be 4000 characters or fewer');
+        const changes={fulfillment_status:status,updated_at:new Date().toISOString()};
+        if(input.ownerNotes!==undefined)changes.owner_notes=input.ownerNotes;
+        const row=checked(await service().from('madsi_service_orders').update(changes).eq('id',serviceOrderMatch[1]).select('*').maybeSingle());
+        if(!row)reject(404,'Service order not found');
+        return reply(200,{success:true,order:camel(row)});
+      }
       if(req.method==='GET'&&path==='/admin/system'){
         const admin=service(),tables=['profiles','conversations','memories','directives'],counts=await Promise.all(tables.map(t=>admin.from(t).select('id',{count:'exact',head:true})));if(counts.some(r=>r.error))reject(503,'System summary unavailable');return reply(200,{success:true,summary:{users:counts[0].count,conversations:counts[1].count,memories:counts[2].count,directives:counts[3].count}});
       }
