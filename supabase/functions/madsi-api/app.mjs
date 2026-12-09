@@ -72,21 +72,76 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       if(prior.data?.processed_at)return reply(200,{received:true,duplicate:true});
       if(!prior.data){const inserted=await admin.from('stripe_events').insert({id:event.id,type:event.type,customer_id:typeof event.data.object.customer==='string'?event.data.object.customer:null,payload:event,attempts:1,next_attempt_at:new Date().toISOString()});if(inserted.error&&inserted.error.code!=='23505')return reply(503,{error:'Webhook event storage unavailable'});}
       const object=event.data.object;
+      const eventSubscriptionId=typeof object.subscription==='string'?object.subscription:object.subscription?.id||null;
+      if(event.type==='customer.subscription.deleted'&&typeof object.id==='string'){
+        const serviceUpdate=await admin.from('madsi_service_orders').update({subscription_status:'canceled'}).eq('stripe_subscription_id',object.id);
+        if(serviceUpdate.error)return reply(503,{error:'MADSI service subscription cancellation could not be recorded'});
+      }else if(['customer.subscription.created','customer.subscription.updated','customer.subscription.paused','customer.subscription.resumed'].includes(event.type)&&typeof object.id==='string'){
+        const serviceUpdate=await admin.from('madsi_service_orders').update({subscription_status:object.status||'unknown',subscription_current_period_end:Number.isFinite(Number(object.current_period_end))?new Date(Number(object.current_period_end)*1000).toISOString():null}).eq('stripe_subscription_id',object.id);
+        if(serviceUpdate.error)return reply(503,{error:'MADSI service subscription status could not be synchronized'});
+      }else if(event.type==='invoice.paid'&&eventSubscriptionId){
+        const serviceUpdate=await admin.from('madsi_service_orders').update({subscription_status:'active'}).eq('stripe_subscription_id',eventSubscriptionId);
+        if(serviceUpdate.error)return reply(503,{error:'MADSI service subscription payment could not be recorded'});
+      }else if(event.type==='invoice.payment_failed'&&eventSubscriptionId){
+        const serviceUpdate=await admin.from('madsi_service_orders').update({subscription_status:'past_due'}).eq('stripe_subscription_id',eventSubscriptionId);
+        if(serviceUpdate.error)return reply(503,{error:'MADSI service subscription payment failure could not be recorded'});
+      }
       if(event.type==='checkout.session.completed' && !['paid','no_payment_required'].includes(object.payment_status)){
         await admin.from('stripe_events').update({processed_at:new Date().toISOString(),last_error:'Checkout completed before payment settled; awaiting async payment success'}).eq('id',event.id);
         return reply(200,{received:true,pending_payment:true});
       }
       if(event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded'){
-        const plans={plink_1UeOQcRBJ2oeQClDjzu1d9V9:'chat',plink_1UZgX5RBJ2oeQClDTTrOyDeE:'chat',plink_1UZgX9RBJ2oeQClDVdAhZxFy:'tasks',plink_1UZgXERBJ2oeQClDaVyQJhRL:'premium',plink_1UZgXGRBJ2oeQClDeX5tt0eY:'business_team',plink_1UZgXKRBJ2oeQClDeut7PzjO:'business_scale',plink_1UejfSRBJ2oeQClDNNAgMjyP:'chat',plink_1UejfWRBJ2oeQClDiEVMPQ4B:'tasks',plink_1UejfYRBJ2oeQClDlcItMznA:'premium',plink_1UejfZRBJ2oeQClD9ypNxwfQ:'business_team',plink_1UejfbRBJ2oeQClDueNsigUu:'business_scale'};
-        const plan=plans[object.payment_link]||object.metadata?.tier,uid=object.client_reference_id,email=(object.customer_details?.email||object.customer_email||'').trim().toLowerCase(),customer=typeof object.customer==='string'?object.customer:object.customer?.id;
-        if(!['chat','tasks','premium','business_team','business_scale'].includes(plan)||!uid||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)||!customer||!email){await admin.from('stripe_events').update({last_error:'Checkout session is missing required account or plan details'}).eq('id',event.id);return reply(400,{error:'Checkout session is missing required account or plan details'});}
-        const account=await admin.from('profiles').select('id,email').eq('id',uid).maybeSingle();
-        if(account.error)return reply(503,{error:'MADSI account lookup unavailable'});
-        if(!account.data||account.data.email.toLowerCase()!==email){await admin.from('stripe_events').update({last_error:'Checkout email does not match the signed-in MADSI account'}).eq('id',event.id);return reply(400,{error:'Checkout email does not match the signed-in MADSI account'});}
-        const mapped=await admin.from('stripe_customers').upsert({customer_id:customer,user_id:uid},{onConflict:'customer_id'});
-        if(mapped.error)return reply(503,{error:'Stripe customer mapping failed'});
-        const updated=await admin.from('profiles').update({plan,stripe_customer_id:customer,stripe_subscription_id:typeof object.subscription==='string'?object.subscription:null}).eq('id',uid);
-        if(updated.error)return reply(503,{error:'MADSI subscription activation failed'});
+        const serviceOffers={
+          plink_1UklrXRBJ2oeQClDzXq3etC3:{offer_key:'founding_business_setup_99',offer_name:'MADSI Founding Business Customer Setup'},
+          plink_1UklrkRBJ2oeQClDL8IdedAs:{offer_key:'business_assistance_monthly_29',offer_name:'MADSI Business Assistance'}
+        };
+        const serviceOffer=serviceOffers[object.payment_link];
+        if(serviceOffer){
+          const email=(object.customer_details?.email||object.customer_email||'').trim().toLowerCase();
+          const customerName=object.customer_details?.name||object.shipping_details?.name||null;
+          const customerPhone=object.customer_details?.phone||null;
+          const subtotal=Number(object.amount_subtotal),total=Number(object.amount_total);
+          const subscription=typeof object.subscription==='string'?object.subscription:object.subscription?.id||null;
+          if(!object.id||!email||!Number.isInteger(subtotal)||subtotal<=0||!Number.isInteger(total)||total<subtotal||String(object.currency||'').toLowerCase()!=='usd'){
+            await admin.from('stripe_events').update({last_error:'Service checkout is missing valid payment or customer details'}).eq('id',event.id);
+            return reply(400,{error:'Service checkout is missing valid payment or customer details'});
+          }
+          const order=await admin.from('madsi_service_orders').insert({
+            checkout_session_id:object.id,
+            stripe_event_id:event.id,
+            payment_link_id:object.payment_link,
+            payment_intent_id:typeof object.payment_intent==='string'?object.payment_intent:object.payment_intent?.id||null,
+            stripe_subscription_id:subscription,
+            subscription_status:subscription?'active':null,
+            offer_key:serviceOffer.offer_key,
+            offer_name:serviceOffer.offer_name,
+            customer_email:email,
+            customer_name:customerName,
+            customer_phone:customerPhone,
+            amount_subtotal:subtotal,
+            amount_total:total,
+            currency:'usd',
+            payment_status:object.payment_status,
+            fulfillment_status:'new',
+            intake:{checkout_mode:object.mode||null,subscription_id:subscription,customer_creation:object.customer_creation||null}
+          });
+          if(order.error&&order.error.code!=='23505')return reply(503,{error:'Paid service order could not be saved for owner fulfillment'});
+          if(order.error?.code==='23505'){
+            const existing=await admin.from('madsi_service_orders').select('id').eq('checkout_session_id',object.id).maybeSingle();
+            if(existing.error||!existing.data)return reply(503,{error:'Existing paid service order could not be verified'});
+          }
+        }else{
+          const plans={plink_1UeOQcRBJ2oeQClDjzu1d9V9:'chat',plink_1UZgX5RBJ2oeQClDTTrOyDeE:'chat',plink_1UZgX9RBJ2oeQClDVdAhZxFy:'tasks',plink_1UZgXERBJ2oeQClDaVyQJhRL:'premium',plink_1UZgXGRBJ2oeQClDeX5tt0eY:'business_team',plink_1UZgXKRBJ2oeQClDeut7PzjO:'business_scale',plink_1UejfSRBJ2oeQClDNNAgMjyP:'chat',plink_1UejfWRBJ2oeQClDiEVMPQ4B:'tasks',plink_1UejfYRBJ2oeQClDlcItMznA:'premium',plink_1UejfZRBJ2oeQClD9ypNxwfQ:'business_team',plink_1UejfbRBJ2oeQClDueNsigUu:'business_scale'};
+          const plan=plans[object.payment_link]||object.metadata?.tier,uid=object.client_reference_id,email=(object.customer_details?.email||object.customer_email||'').trim().toLowerCase(),customer=typeof object.customer==='string'?object.customer:object.customer?.id;
+          if(!['chat','tasks','premium','business_team','business_scale'].includes(plan)||!uid||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)||!customer||!email){await admin.from('stripe_events').update({last_error:'Checkout session is missing required account or plan details'}).eq('id',event.id);return reply(400,{error:'Checkout session is missing required account or plan details'});}
+          const account=await admin.from('profiles').select('id,email').eq('id',uid).maybeSingle();
+          if(account.error)return reply(503,{error:'MADSI account lookup unavailable'});
+          if(!account.data||account.data.email.toLowerCase()!==email){await admin.from('stripe_events').update({last_error:'Checkout email does not match the signed-in MADSI account'}).eq('id',event.id);return reply(400,{error:'Checkout email does not match the signed-in MADSI account'});}
+          const mapped=await admin.from('stripe_customers').upsert({customer_id:customer,user_id:uid},{onConflict:'customer_id'});
+          if(mapped.error)return reply(503,{error:'Stripe customer mapping failed'});
+          const updated=await admin.from('profiles').update({plan,stripe_customer_id:customer,stripe_subscription_id:typeof object.subscription==='string'?object.subscription:null}).eq('id',uid);
+          if(updated.error)return reply(503,{error:'MADSI subscription activation failed'});
+        }
       }else if(event.type==='customer.subscription.deleted'){
         const customer=typeof object.customer==='string'?object.customer:object.customer?.id;
         if(customer&&typeof object.id==='string'){
