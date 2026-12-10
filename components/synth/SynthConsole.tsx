@@ -6,7 +6,7 @@ import {useUser} from '@/context/UserContext';
 type Message={role:string;content:string};
 type UsageResponse={plan:string;usage:{chatCount:number;taskCount:number};limits:{chatLimit:number|null;taskLimit:number|null};resetTimezone?:string};
 const localTimezone=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';}catch{return 'UTC';}};
-const shouldRouteToSavedTask=(prompt:string)=>/\\b(?:save|create|make|turn|convert|add)\\b[\\s\\S]{0,120}\\b(?:as\\s+a\\s+)?(?:task|directive)\\b|\\b(?:task|directive)\\b[\\s\\S]{0,120}\\b(?:save|create|make|turn|convert|add)\\b/i.test(prompt);
+const shouldRouteToSavedTask=(prompt:string)=>/\b(?:save|create|make|turn|convert|add)\b[\s\S]{0,120}\b(?:as\s+a\s+)?(?:task|directive)\b|\b(?:task|directive)\b[\s\S]{0,120}\b(?:save|create|make|turn|convert|add)\b/i.test(prompt);
 type ChatResponse={answer:string;conversationId:string};
 type TaskResponse={directive?:{result?:string|null};note?:string;answer?:string};
 type TaskJob={id:string;status:'queued'|'processing'|'completed'|'failed';result?:TaskResponse|null;errorMessage?:string|null;errorStatus?:number|null;errorCode?:string|null};
