@@ -6,6 +6,7 @@ import {useUser} from '@/context/UserContext';
 type Message={role:string;content:string};
 type UsageResponse={plan:string;usage:{chatCount:number;taskCount:number};limits:{chatLimit:number|null;taskLimit:number|null};resetTimezone?:string};
 const localTimezone=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';}catch{return 'UTC';}};
+const shouldRouteToSavedTask=(prompt:string)=>/\b(?:save|create|make|turn|convert|add)\b[\s\S]{0,120}\b(?:as\s+a\s+)?(?:task|directive)\b|\b(?:task|directive)\b[\s\S]{0,120}\b(?:save|create|make|turn|convert|add)\b/i.test(prompt);
 type ChatResponse={answer:string;conversationId:string};
 type TaskResponse={directive?:{result?:string|null};note?:string;answer?:string};
 type TaskJob={id:string;status:'queued'|'processing'|'completed'|'failed';result?:TaskResponse|null;errorMessage?:string|null;errorStatus?:number|null;errorCode?:string|null};
@@ -28,7 +29,7 @@ export default function SynthConsole(){
   async function loadConversation(id:string){if(!id||historyBusy||busy)return;setHistoryBusy(true);setHistoryError('');try{const result=await apiRequest<MessageListResponse>('/conversations/'+encodeURIComponent(id)+'/messages');setMessages((result.messages||[]).map(message=>({role:message.role==='assistant'?'MAD SI':message.role==='user'?'You':message.role,content:message.content})));setConversationId(id);setMode('chat');setError('');setStatus(null);setPaywall(false);}catch(error){setHistoryError(error instanceof Error?error.message:'That conversation could not be opened.');}finally{setHistoryBusy(false);}}
   async function copyAnswer(value:string,index:number){try{await navigator.clipboard.writeText(value);setCopiedIndex(index);}catch{setError('Clipboard access is unavailable in this browser.');}}
   async function refreshConversations(){try{const result=await apiRequest<ConversationListResponse>('/conversations');setConversations(result.conversations||[]); }catch{/* The successful answer should remain visible even if history refresh fails. */}}
-  async function submit(event:FormEvent){event.preventDefault();const submitted=prompt.trim();if(!submitted||busy)return;const submittedMode=mode;setBusy(true);setError('');setStatus(null);setPaywall(false);setMessages(previous=>[...previous,{role:'You',content:submitted},...(submittedMode==='chat'?[{role:'MAD SI',content:''}]:[])]);setPrompt('');const controller=new AbortController();const timer=submittedMode==='build'?undefined:setTimeout(()=>controller.abort(),190000);setTaskProgress(submittedMode==='task'?'MADSI is starting your directive…':'');try{if(submittedMode==='chat'){
+  async function submit(event:FormEvent){event.preventDefault();const submitted=prompt.trim();if(!submitted||busy)return;const submittedMode=mode;const autoSaveTask=submittedMode==='chat'&&shouldRouteToSavedTask(submitted);const executionMode=autoSaveTask?'task':submittedMode;setBusy(true);setError('');setStatus(null);setPaywall(false);setMessages(previous=>[...previous,{role:'You',content:submitted},...(executionMode==='chat'?[{role:'MAD SI',content:''}]:[])]);setPrompt('');const controller=new AbortController();const timer=submittedMode==='build'?undefined:setTimeout(()=>controller.abort(),190000);setTaskProgress(executionMode==='task'?'MADSI is saving and executing your directive…':'');try{if(executionMode==='chat'){
       const requestId=crypto.randomUUID();
       const response=await apiStreamRequest('/synth',{method:'POST',signal:controller.signal,body:JSON.stringify({prompt:submitted,conversationId,requestId,timezone})});
       const reader=response.body!.getReader(),decoder=new TextDecoder();let buffer='',streamedAnswer='',completed=false;
@@ -41,7 +42,7 @@ export default function SynthConsole(){
       buffer+=decoder.decode();if(buffer.trim())handleEvent(buffer.replace(/\r/g,''));
       if(!completed)throw new Error(streamedAnswer?'The response ended before MADSI confirmed it was saved. Please check conversation history.':'MADSI ended the stream without a response. Please retry.');
       void refreshConversations();
-    }else if(submittedMode==='build'){
+    }else if(executionMode==='build'){
       const named=submitted.match(/\b(?:called|named)\s+["']?([^"'\n,.!?]{2,80})/i);
       const projectName=(named?.[1]?.trim()||submitted.replace(/\s+/g,' ').slice(0,64)).trim()||'New MADSI Project';
       const created=await apiRequest<{project:{id:string;name:string}}>('/projects',{method:'POST',signal:controller.signal,body:JSON.stringify({name:projectName,description:submitted})});
@@ -81,7 +82,8 @@ export default function SynthConsole(){
       if(!completedJob)throw new Error('MADSI is still working in the background. Please wait a little longer before submitting the same directive again.');
       const result=completedJob.result;
       const answer=result?.directive?.result||result?.note||result?.answer||'MADSI completed the directive.';
-      setMessages(previous=>[...previous,{role:'MAD SI',content:answer}]);
+      const confirmedStatus=completedJob.status;
+      setMessages(previous=>[...previous,{role:'MAD SI',content:`Task saved and verified in MADSI. Database status: ${confirmedStatus}.\n\n${answer}`}]);
     }
   }catch(error){setMessages(previous=>previous.length&&previous[previous.length-1].role==='MAD SI'&&!previous[previous.length-1].content?previous.slice(0,-1):previous);if(error instanceof ApiError){setStatus(error.status);if(error.status===402){setPaywall(true);setError('Your daily plan limit was reached, or source generation is not enabled for this account.');}else if(error.status===401)setError('Please sign in to send this request.');else if(error.status===504)setError('The AI provider timed out. Please retry.');else setError(error.message);}else if(error instanceof Error&&error.name==='AbortError')setError('The request timed out before a response was received. Check the backend and retry.');else setError(error instanceof Error?error.message:'The service is unavailable.');}finally{if(timer!==undefined)clearTimeout(timer);setBusy(false);setTaskProgress('');void refreshUsage();}}
   function reset(){setConversationId(undefined);setMessages([]);setCopiedIndex(null);setPrompt('');setError('');setStatus(null);setPaywall(false);setHistoryError('');}
