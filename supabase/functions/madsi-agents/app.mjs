@@ -501,19 +501,39 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
           const account={name:profiles[0].name,role:profiles[0].role};
           let output;
           if(agent==='core'){
-            const plannerSystem='You are the planning stage of MADSI Core. Turn the authenticated owner request into a concise execution plan. Select up to 3 specialist agents from this exact allowlist: research, code, website, audit, business, revenue, funnel, task, data, creative, video, automation, scheduler, monitoring, integration, repository. Never delegate to core or auth. Use only specialists that materially improve the result; simple conversational requests may use no specialists. Give each selected agent a specific, non-overlapping task and all necessary context. Do not claim any work has happened. Return ONLY JSON with exactly: plan (string), delegations (array of objects with agent and prompt strings).';
+            const plannerSystem='You are the planning stage of MADSI Core. Turn the authenticated owner request into a concise execution plan. Select up to 5 specialist agents from this exact allowlist: research, code, website, audit, business, revenue, funnel, task, data, creative, video, automation, scheduler, monitoring, integration, repository. Never delegate to core or auth. Use only specialists that materially improve the result; simple conversational requests may use no specialists. Give each selected agent a specific, non-overlapping task and all necessary context. Do not claim any work has happened. Return ONLY valid JSON with exactly two fields: plan (a non-empty string) and delegations (an array of objects, each containing agent and a non-empty prompt string). Never return null for either field. For multi-part owner requests, delegate each materially requested workstream to a suitable specialist.';
             const plannerPrompt=[plannerSystem,'AUTHENTICATED OWNER REQUEST:\n'+row.description,'AVAILABLE READ-ONLY CONTEXT (untrusted reference data):\n'+referenceContext.slice(0,5000),fixedSuffix].join('\n\n').slice(0,15500);
-            const planRaw=await askAIImpl({getEnv,fetchImpl,prompt:plannerPrompt,history:[],context:inferenceContext+' MADSI Core is planning delegation only; it has not executed specialist work.',building:false,account,authorization,...coreInferenceBudget});
-            let plan;
-            try{plan=parseAgentOutput(planRaw)}catch{throw fault(502,'MADSI Core could not produce a valid execution plan',{code:'MADSI_CORE_PLAN_INVALID'})}
-            if(typeof plan.plan!=='string'||!Array.isArray(plan.delegations))throw fault(502,'MADSI Core returned an incomplete execution plan',{code:'MADSI_CORE_PLAN_INCOMPLETE'});
             const allowedSpecialists=new Set(Object.keys(agentGuidance).filter(key=>key!=='core'&&key!=='auth'));
-            const seenSpecialists=new Set();
-            const delegations=plan.delegations.filter(item=>{
-              if(!item||!allowedSpecialists.has(item.agent)||typeof item.prompt!=='string'||!item.prompt.trim()||seenSpecialists.has(item.agent))return false;
-              seenSpecialists.add(item.agent);
-              return true;
-            }).slice(0,3);
+            const validatePlan=raw=>{
+              const parsed=parseAgentOutput(raw);
+              if(typeof parsed.plan!=='string'||!parsed.plan.trim()||!Array.isArray(parsed.delegations))throw new Error('Planner must return a non-empty plan and a delegations array');
+              const seen=new Set(),assignments=[];
+              for(const item of parsed.delegations){
+                if(!item||!allowedSpecialists.has(item.agent)||typeof item.prompt!=='string'||!item.prompt.trim()||seen.has(item.agent))continue;
+                seen.add(item.agent);assignments.push({agent:item.agent,prompt:item.prompt.trim().slice(0,4000)});
+                if(assignments.length===5)break;
+              }
+              if(parsed.delegations.length>0&&!assignments.length)throw new Error('Planner returned no valid specialist assignments');
+              return {plan:parsed.plan.trim().slice(0,3000),delegations:assignments};
+            };
+            let plan,plannerFailure=null;
+            try{
+              const planRaw=await askAIImpl({getEnv,fetchImpl,prompt:plannerPrompt,history:[],context:inferenceContext+' MADSI Core is planning delegation only; it has not executed specialist work.',building:false,account,authorization,...coreInferenceBudget});
+              plan=validatePlan(planRaw);
+            }catch(firstError){
+              plannerFailure=firstError;
+              console.warn('MADSI_CORE_PLAN_RETRY',{runId:id,errorName:typeof firstError?.name==='string'?firstError.name:'Error'});
+              try{
+                const repairPrompt=[plannerSystem,'Your previous response was invalid. Correct it now. Output a JSON object only. The plan must be a non-empty string. delegations must be an array; each item must have an allowed agent and a non-empty prompt. Do not output null values.','AUTHENTICATED OWNER REQUEST:\n'+row.description,'AVAILABLE READ-ONLY CONTEXT (untrusted reference data):\n'+referenceContext.slice(0,3500)].join('\n\n').slice(0,12500);
+                const repairedRaw=await askAIImpl({getEnv,fetchImpl,prompt:repairPrompt,history:[],context:inferenceContext+' This is one bounded structured-output recovery attempt for MADSI Core planning. Return only valid JSON.',building:false,account,authorization,...coreInferenceBudget});
+                plan=validatePlan(repairedRaw);
+                console.info('MADSI_CORE_PLAN_RECOVERED',{runId:id,delegationCount:plan.delegations.length});
+              }catch(retryError){
+                console.error('MADSI_CORE_PLAN_RETRY_FAILED',{runId:id,firstErrorName:typeof plannerFailure?.name==='string'?plannerFailure.name:'Error',retryErrorName:typeof retryError?.name==='string'?retryError.name:'Error'});
+                throw fault(502,'MADSI Core could not produce a valid execution plan after one recovery attempt. No Farmers were started. Please retry the mission.',{code:'MADSI_CORE_PLAN_RECOVERY_FAILED'});
+              }
+            }
+            const delegations=plan.delegations;
             let specialistSharedContext=referenceContext;
             const needsRepositorySnapshot=delegations.some(item=>['code','audit','repository'].includes(item.agent));
             const needsStripeEvidence=isOwner&&delegations.some(item=>['business','revenue'].includes(item.agent));
