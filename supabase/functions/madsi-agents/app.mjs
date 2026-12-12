@@ -507,10 +507,10 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
             const validatePlan=raw=>{
               const parsed=parseAgentOutput(raw);
               if(typeof parsed.plan!=='string'||!parsed.plan.trim()||!Array.isArray(parsed.delegations))throw new Error('Planner must return a non-empty plan and a delegations array');
-              const seen=new Set(),assignments=[];
+              const seenSpecialists=new Set(),assignments=[];
               for(const item of parsed.delegations){
-                if(!item||!allowedSpecialists.has(item.agent)||typeof item.prompt!=='string'||!item.prompt.trim()||seen.has(item.agent))continue;
-                seen.add(item.agent);assignments.push({agent:item.agent,prompt:item.prompt.trim().slice(0,4000)});
+                if(!item||!allowedSpecialists.has(item.agent)||typeof item.prompt!=='string'||!item.prompt.trim()||seenSpecialists.has(item.agent))continue;
+                seenSpecialists.add(item.agent);assignments.push({agent:item.agent,prompt:item.prompt.trim().slice(0,4000)});
                 if(assignments.length===5)break;
               }
               const requiresDelegation=/\\b(coordinate|delegate|farmers?|specialist team|team of agents|orchestrate)\\b/i.test(row.description);\n              if(requiresDelegation&&!assignments.length)throw new Error('This owner request requires specialist delegation, but the planner returned no valid assignments');\n              if(parsed.delegations.length>0&&!assignments.length)throw new Error('Planner returned no valid specialist assignments');
