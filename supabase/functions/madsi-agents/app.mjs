@@ -513,7 +513,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
                 seenSpecialists.add(item.agent);assignments.push({agent:item.agent,prompt:item.prompt.trim().slice(0,4000)});
                 if(assignments.length===5)break;
               }
-              const requiresDelegation=/\\b(coordinate|delegate|farmers?|specialist team|team of agents|orchestrate)\\b/i.test(row.description);
+              const requiresDelegation=/\b(coordinate|delegate|farmers?|specialist team|team of agents|orchestrate)\b/i.test(row.description);
               if(requiresDelegation&&!assignments.length)throw new Error('This owner request requires specialist delegation, but the planner returned no valid assignments');
               if(parsed.delegations.length>0&&!assignments.length)throw new Error('Planner returned no valid specialist assignments');
               return {plan:parsed.plan.trim().slice(0,3000),delegations:assignments};
