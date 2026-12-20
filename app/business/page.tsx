@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import NexusWorkspace from '@/components/layout/NexusWorkspace';
 import BusinessSalesPage from '@/components/business/BusinessSalesPage';
+import Header from '@/components/layout/Header';
 import CjSourcingPanel from '@/components/shopify/CjSourcingPanel';
 import ShopifyDraftProductForm from '@/components/shopify/ShopifyDraftProductForm';
 import { useUser } from '@/context/UserContext';
@@ -101,7 +102,7 @@ export default function BusinessPage() {
   }catch(e){setError(e instanceof Error?e.message:'Could not verify the Shopify connection.');}
   finally{setBusy(false);}
  }
- if(loading)return <main className="p-8 text-cyan-100">Loading MADSI Business…</main>;
+ if(loading)return <><Header/><main className="mx-auto max-w-6xl p-8 text-cyan-100">Loading MADSI Business…</main></>;
  if(!owner)return <BusinessSalesPage />;
  return <NexusWorkspace><section className="mx-auto max-w-6xl space-y-6 text-cyan-50">
   <header className="rounded-2xl border border-cyan-900/70 bg-gradient-to-br from-slate-950 to-teal-950/40 p-6 sm:p-8"><p className="text-xs font-semibold tracking-[.25em] text-teal-300">MADSI / BUSINESS CONTROL</p><div className="mt-3 flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-3xl font-bold sm:text-4xl">Business center</h1><p className="mt-2 max-w-2xl text-slate-300">Connect MAD Warehouse so MADSI can monitor your catalog, inventory, and orders from one workspace.</p></div><span className="rounded-full border border-cyan-700 px-3 py-1 text-xs">{connection?'SHOPIFY CONNECTED':reauthorizationRequired?'REAUTHORIZATION REQUIRED':'AWAITING CONNECTION'}</span></div></header>
