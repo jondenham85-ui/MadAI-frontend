@@ -160,3 +160,6 @@ textarea { min-height: 130px; resize: vertical; }
 .mad-christmas-offer { border: 1px solid rgba(25,230,208,.55); background: linear-gradient(120deg,rgba(25,230,208,.12),rgba(3,27,30,.82)); }
 .mad-christmas-offer h3 { margin: .25rem 0; color: #eafffc; font-size: 1.35rem; }
 .mad-christmas-offer button { margin-top: .5rem; }
+
+.nx-christmas-banner { border-color: rgba(25,230,208,.45); background: linear-gradient(110deg,rgba(25,230,208,.12),rgba(3,27,30,.7)); }
+.nx-christmas-banner h2 { color: #dffffa; }
