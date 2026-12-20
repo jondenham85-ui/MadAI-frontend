@@ -31,7 +31,7 @@ export default function Header() {
     { href: '/pricing', label: 'Plans' },
   ] : [
     { href: '/#how-it-works', label: 'Explore MADSI' },
-    { href: '/agents', label: 'Farmers' },
+    { href: '/#farmers', label: 'Farmers' },
     { href: '/business', label: 'Business' },
     { href: '/pricing', label: 'Plans' },
   ];
