@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@/context/UserContext';
+import Header from '@/components/layout/Header';
 
 const plans = [
   {
@@ -30,6 +31,8 @@ export default function BusinessSalesPage() {
   const checkoutHref = (plan: string) => loading ? '/pricing' : user ? `/pricing?checkout=${plan}&interval=month` : `/signup?plan=${plan}&interval=month`;
   const checkoutLabel = loading ? 'View plan options' : user ? 'Continue to checkout' : 'Create account and continue';
   return (
+    <>
+    <Header />
     <main className="min-h-screen bg-[#031b1e] px-4 py-12 text-cyan-50 sm:px-6 lg:py-20">
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto max-w-3xl text-center">
@@ -71,5 +74,6 @@ export default function BusinessSalesPage() {
         </p>
       </div>
     </main>
+    </>
   );
 }
