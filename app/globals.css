@@ -155,3 +155,8 @@ textarea { min-height: 130px; resize: vertical; }
 .project-generate-form textarea { min-height:84px; max-height:220px; }
 .project-generate-form button { justify-self:start; }
 .project-generate-form small { color:#91aab9; font-size:.76rem; line-height:1.5; }
+
+
+.mad-christmas-offer { border: 1px solid rgba(25,230,208,.55); background: linear-gradient(120deg,rgba(25,230,208,.12),rgba(3,27,30,.82)); }
+.mad-christmas-offer h3 { margin: .25rem 0; color: #eafffc; font-size: 1.35rem; }
+.mad-christmas-offer button { margin-top: .5rem; }
