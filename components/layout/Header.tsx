@@ -24,7 +24,7 @@ export default function Header() {
   // destinations are shown only after a session exists, with Chat first.
   const links = user ? [
     { href: '/synth', label: 'Chat' },
-    { href: '/#farmers', label: 'Farmers' },
+    { href: '/agents', label: 'Farmers' },
     { href: '/workspace', label: 'Workspace' },
     { href: '/business', label: 'Business' },
     { href: '/intelligence', label: 'Intelligence' },
