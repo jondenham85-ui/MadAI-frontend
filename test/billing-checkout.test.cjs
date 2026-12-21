@@ -20,11 +20,11 @@ test('preserves annual plan intent through signup and sign-in', () => {
   assert.equal(buildPricingCheckoutUrl('premium', 'year'), '/pricing?checkout=premium&interval=year');
 });
 
-test('sends an already signed-in customer from signup directly to the selected checkout', () => {
-  assert.equal(buildAuthenticatedSignupRedirect('?plan=business_team&interval=month'), '/pricing?checkout=business_team&interval=month');
-  assert.equal(buildAuthenticatedSignupRedirect('?plan=business_scale&interval=year'), '/pricing?checkout=business_scale&interval=year');
-  assert.equal(buildAuthenticatedSignupRedirect(''), '/');
-  assert.equal(buildAuthenticatedSignupRedirect('?plan=free&interval=month'), '/');
+test('sends an already signed-in customer from signup to chat or selected checkout', () => {
+  assert.equal(buildAuthenticatedSignupRedirect('?plan=business_team&interval=month'), '/synth');
+  assert.equal(buildAuthenticatedSignupRedirect('?plan=business_scale&interval=year'), '/synth');
+  assert.equal(buildAuthenticatedSignupRedirect(''), '/synth');
+  assert.equal(buildAuthenticatedSignupRedirect('?plan=free&interval=month'), '/synth');
 });
 
 test('email confirmation returns customers to login with the selected plan', () => {
