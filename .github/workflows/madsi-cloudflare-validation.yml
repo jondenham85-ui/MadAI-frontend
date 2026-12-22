@@ -187,7 +187,19 @@ jobs:
           EXCEPTION WHEN SQLSTATE '22023' THEN
             -- The mismatch check is expected; continue with the valid digest in a fresh block.
             PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
-              jsonb_build_object('artifact_sha256', repeat('a', 64), 'result', 'no_known_risky_patterns_detected'));
+              jsonb_build_object(
+                'artifact_sha256', repeat('a', 64),
+                'result', 'manual_review_required',
+                'findings', jsonb_build_array(jsonb_build_object('id', 'dynamic-code', 'severity', 'high'))
+              ));
+            BEGIN
+              PERFORM public.madsi_transition_tool(v_tool_id, 'approve', v_actor, '{}'::jsonb);
+              RAISE EXCEPTION 'Approval must reject high-severity static findings';
+            EXCEPTION WHEN SQLSTATE '55000' THEN
+              NULL;
+            END;
+            PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
+              jsonb_build_object('artifact_sha256', repeat('a', 64), 'result', 'no_known_risky_patterns_detected', 'findings', '[]'::jsonb));
             PERFORM public.madsi_transition_tool(v_tool_id, 'approve', v_actor, '{}'::jsonb);
             PERFORM public.madsi_transition_tool(v_tool_id, 'disable', v_actor, '{}'::jsonb);
             IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id) <> 4 THEN
