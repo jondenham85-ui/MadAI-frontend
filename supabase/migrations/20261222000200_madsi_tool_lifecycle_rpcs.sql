@@ -91,8 +91,7 @@ begin
   end if;
 
   if p_action = 'analyze' then
-    if coalesce(p_review_report->>'artifact_sha256', '') <> v_tool.artifact_sha256
-       and coalesce(p_review_report->>'artifact_sha256', '') !~ '^[a-f0-9]{64}$' then
+    if coalesce(p_review_report->>'artifact_sha256', '') <> v_tool.artifact_sha256 then
       raise exception 'valid review digest required' using errcode = '22023';
     end if;
     update public.madsi_tools
