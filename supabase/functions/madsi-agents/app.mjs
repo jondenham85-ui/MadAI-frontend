@@ -3,7 +3,7 @@ import { evaluateMathRequest } from './calculator.mjs';
 import { parseAgentOutput } from './structured-output.mjs';
 import { resolveSession } from './session.mjs';
 import { Cron } from 'npm:croner@9.1.0';
-import { validateToolProposal } from './tool-registry.mjs';
+import { analyzeToolArtifact, validateToolProposal } from './tool-registry.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENTS=Object.freeze({
@@ -357,6 +357,17 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         return reply(201,{tool:row,executionEnabled:false,message:'Tool proposal saved as a draft. It is not executable or available to customers until separately reviewed and integrated.'});
       }
       const toolParts=path.split('/');
+      if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&toolParts[3]==='analyze'&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const toolId=toolParts[2];
+        const existing=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,artifact,status&limit=1'))?.[0];
+        if(!existing)throw fault(404,'Tool proposal not found');
+        if(existing.status==='disabled')throw fault(409,'Disabled tool proposals cannot be analyzed');
+        const analysis=await analyzeToolArtifact(existing.artifact);
+        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{test_report:{status:'static_review',analysis},updated_by:userId,updated_at:new Date().toISOString()}}))?.[0];
+        if(!updated)throw fault(409,'Tool proposal changed before analysis could be saved');
+        return reply(200,{tool:{id:updated.id,slug:updated.slug,status:updated.status,test_report:updated.test_report},analysis,executionEnabled:false});
+      }
       if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&['approve','disable'].includes(toolParts[3])&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
         const toolId=toolParts[2],action=toolParts[3],nextStatus=action==='approve'?'approved':'disabled';
