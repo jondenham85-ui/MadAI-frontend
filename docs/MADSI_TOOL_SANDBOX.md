@@ -72,7 +72,7 @@ The separate runner scaffold:
 - loads one fresh Dynamic Worker per request;
 - passes no host environment bindings to generated code;
 - sets `globalOutbound: null` to deny outbound network access;
-- sets a 50 ms CPU limit and a five-second host timeout;
+- sets a 50 ms CPU limit and a five-second host response deadline;
 - bounds request, input, and output sizes;
 - requires a server-side `MADSI_RUNNER_TOKEN` secret;
 - is not yet deployed or connected to the registry.
