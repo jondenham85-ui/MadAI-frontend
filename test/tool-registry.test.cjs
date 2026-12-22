@@ -8,3 +8,5 @@ test('rejects missing artifacts and oversized source',async()=>{const validateTo
 test('rejects non-object schemas',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({...valid,inputSchema:[]}));});
 
 test('rejects invalid proposals with a client validation status',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({}),error=>error.status===400);assert.throws(()=>validateToolProposal({...{slug:'csv-cleaner',name:'CSV Cleaner',description:'Validate CSV files',version:1,inputSchema:{},outputSchema:{},artifact:'export const run = true;'},name:''}),error=>error.status===400);});
+
+test('bounds test report metadata to prevent oversized registry records',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({...valid,testReport:{details:'x'.repeat(9000)}}),error=>error.status===400);assert.equal(validateToolProposal({...valid,testReport:{status:'passed'}}).test_report.status,'passed');});
