@@ -207,6 +207,14 @@ jobs:
             IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id) <> 5 THEN
               RAISE EXCEPTION 'Expected create, high-risk review, clean review, approval and disable audit events';
             END IF;
+          END
+          $tool_lifecycle_check$;
+          RESET ROLE;
+          DO $immutable_trigger_check$
+          DECLARE
+            v_tool_id uuid;
+          BEGIN
+            SELECT id INTO v_tool_id FROM public.madsi_tools WHERE slug = 'lifecycle-check';
             BEGIN
               UPDATE public.madsi_tool_versions SET artifact = 'tampered' WHERE tool_id = v_tool_id;
               RAISE EXCEPTION 'Immutable source snapshot accepted an update';
@@ -214,8 +222,7 @@ jobs:
               IF SQLERRM = 'Immutable source snapshot accepted an update' THEN RAISE; END IF;
             END;
           END
-          $tool_lifecycle_check$;
-          RESET ROLE;
+          $immutable_trigger_check$;
           SQL
 
       - name: Install existing application dependencies
