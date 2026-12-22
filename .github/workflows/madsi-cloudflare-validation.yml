@@ -204,8 +204,8 @@ jobs:
               jsonb_build_object('artifact_sha256', repeat('a', 64), 'result', 'no_known_risky_patterns_detected', 'findings', '[]'::jsonb));
             PERFORM public.madsi_transition_tool(v_tool_id, 'approve', v_actor, '{}'::jsonb);
             PERFORM public.madsi_transition_tool(v_tool_id, 'disable', v_actor, '{}'::jsonb);
-            IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id) <> 4 THEN
-              RAISE EXCEPTION 'Expected create, static review, approval and disable audit events';
+            IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id) <> 5 THEN
+              RAISE EXCEPTION 'Expected create, high-risk review, clean review, approval and disable audit events';
             END IF;
             BEGIN
               UPDATE public.madsi_tool_versions SET artifact = 'tampered' WHERE tool_id = v_tool_id;
