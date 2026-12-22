@@ -4,7 +4,7 @@ interface WorkerLoaderBinding {
     mainModule: string;
     modules: Record<string, string>;
     globalOutbound: null;
-    limits: { cpuMs: number };
+    limits: { cpuMs: number; subRequests: number };
   }): {
     getEntrypoint<T>(name: string): T;
   };
@@ -105,7 +105,7 @@ async function runIsolated(env: Env, artifact: string, input: unknown): Promise<
     mainModule: "tool.js",
     modules: { "tool.js": moduleSource },
     globalOutbound: null,
-    limits: { cpuMs: CPU_MS },
+    limits: { cpuMs: CPU_MS, subRequests: 1 },
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
