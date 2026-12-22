@@ -1,5 +1,17 @@
+interface WorkerLoaderBinding {
+  load(options: {
+    compatibilityDate: string;
+    mainModule: string;
+    modules: Record<string, string>;
+    globalOutbound: null;
+    limits: { cpuMs: number };
+  }): {
+    getEntrypoint<T>(name: string): T;
+  };
+}
+
 interface Env {
-  LOADER: WorkerLoader;
+  LOADER: WorkerLoaderBinding;
   MADSI_RUNNER_TOKEN: string;
 }
 
@@ -127,13 +139,16 @@ export default {
 
     try {
       const result = await runIsolated(env, body.artifact, body.input);
-      let encoded: string;
+      let encoded: string | undefined;
       try {
         encoded = JSON.stringify({ result });
       } catch {
         return json(422, { error: "tool_result_not_json_serializable" });
       }
-      if (encoded === undefined || new TextEncoder().encode(encoded).byteLength > MAX_OUTPUT_BYTES) {
+      if (typeof encoded !== "string") {
+        return json(422, { error: "tool_result_not_json_serializable" });
+      }
+      if (new TextEncoder().encode(encoded).byteLength > MAX_OUTPUT_BYTES) {
         return json(413, { error: "tool_output_too_large" });
       }
       return new Response(encoded, {
