@@ -108,6 +108,14 @@ begin
     if v_tool.artifact_sha256 is null or coalesce(v_tool.test_report->>'status', '') <> 'static_review' then
       raise exception 'static review is required before approval' using errcode = '55000';
     end if;
+    if coalesce(v_tool.test_report->'analysis'->>'result', '') = 'manual_review_required'
+       or exists (
+         select 1
+         from jsonb_array_elements(coalesce(v_tool.test_report->'analysis'->'findings', '[]'::jsonb)) as finding
+         where finding->>'severity' = 'high'
+       ) then
+      raise exception 'high-severity static findings require manual security review before approval' using errcode = '55000';
+    end if;
     update public.madsi_tools
     set status = 'approved', approved_by = p_actor, approved_at = now(),
         updated_by = p_actor, updated_at = now()
