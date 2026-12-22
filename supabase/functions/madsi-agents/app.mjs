@@ -350,30 +350,33 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
       if(path==='/tools'&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
         const input=await readBody(req),proposal=validateToolProposal(input);
-        const existing=(await db('madsi_tools?slug=eq.'+encodeURIComponent(proposal.slug)+'&select=id&limit=1'))?.[0];
-        if(existing)throw fault(409,'A tool with this slug already exists');
-        const row=(await db('madsi_tools',{method:'POST',body:{...proposal,created_by:userId,updated_by:userId,status:'draft'}}))?.[0];
-        if(!row)throw fault(503,'Tool proposal could not be saved');
-        return reply(201,{tool:row,executionEnabled:false,message:'Tool proposal saved as a draft. It is not executable or available to customers until separately reviewed and integrated.'});
+        const analysis=await analyzeToolArtifact(proposal.artifact);
+        const result=await db('rpc/madsi_create_tool_proposal',{method:'POST',body:{p_tool:{...proposal,artifact_sha256:analysis.artifact_sha256},p_actor:userId}});
+        const row=result?.tool;
+        if(!row)throw fault(503,'Tool proposal and immutable audit records could not be saved');
+        return reply(201,{tool:row,versionId:result.version_id,executionEnabled:false,message:'Tool proposal, immutable source snapshot, and audit event saved atomically. It is not executable or available to customers until separately reviewed and integrated.'});
       }
       const toolParts=path.split('/');
       if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&toolParts[3]==='analyze'&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
         const toolId=toolParts[2];
-        const existing=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,artifact,status&limit=1'))?.[0];
+        const existing=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,artifact,status,artifact_sha256&limit=1'))?.[0];
         if(!existing)throw fault(404,'Tool proposal not found');
         if(existing.status==='disabled')throw fault(409,'Disabled tool proposals cannot be analyzed');
         const analysis=await analyzeToolArtifact(existing.artifact);
-        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{artifact_sha256:analysis.artifact_sha256,test_report:{status:'static_review',analysis},updated_by:userId,updated_at:new Date().toISOString()}}))?.[0];
-        if(!updated)throw fault(409,'Tool proposal changed before analysis could be saved');
+        if(analysis.artifact_sha256!==existing.artifact_sha256)throw fault(409,'Stored artifact digest does not match the source. The proposal is blocked for manual investigation.');
+        const result=await db('rpc/madsi_transition_tool',{method:'POST',body:{p_tool_id:toolId,p_action:'analyze',p_actor:userId,p_review_report:analysis}});
+        const updated=result?.tool;
+        if(!updated)throw fault(409,'Static review and audit event could not be saved');
         return reply(200,{tool:{id:updated.id,slug:updated.slug,status:updated.status,test_report:updated.test_report},analysis,executionEnabled:false});
       }
       if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&['approve','disable'].includes(toolParts[3])&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
-        const toolId=toolParts[2],action=toolParts[3],nextStatus=action==='approve'?'approved':'disabled';
-        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{status:nextStatus,updated_by:userId,updated_at:new Date().toISOString(),...(action==='approve'?{approved_by:userId,approved_at:new Date().toISOString()}:{})}}))?.[0];
-        if(!updated)throw fault(404,'Tool proposal not found or already disabled');
-        return reply(200,{tool:updated,executionEnabled:false,message:action==='approve'?'Proposal approved for integration review. Approval does not execute generated code or install a runtime tool.':'Tool proposal disabled.'});
+        const toolId=toolParts[2],action=toolParts[3];
+        const result=await db('rpc/madsi_transition_tool',{method:'POST',body:{p_tool_id:toolId,p_action:action,p_actor:userId,p_review_report:{}}});
+        const updated=result?.tool;
+        if(!updated)throw fault(409,'Tool lifecycle transition and audit event could not be saved');
+        return reply(200,{tool:updated,executionEnabled:false,message:action==='approve'?'Proposal approved for integration review and audit event recorded. Approval does not execute generated code or install a runtime tool.':'Tool proposal disabled and audit event recorded.'});
       }
 
       if(req.method==='GET'&&path==='/registry')return reply(200,{agents:isOwner?AGENTS:{auth:AGENTS.auth}});
