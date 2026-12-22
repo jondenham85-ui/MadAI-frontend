@@ -12,5 +12,9 @@ export function validateToolProposal(input){
   const schema=value=>value&&typeof value==='object'&&!Array.isArray(value)&&JSON.stringify(value).length<=12000;
   if(!schema(input.inputSchema)||!schema(input.outputSchema))throw invalid('Input and output schemas must be JSON objects no larger than 12 KB each');
   if(typeof input.artifact!=='string'||!input.artifact.trim()||input.artifact.length>30000)throw invalid('Tool artifact must contain 1–30000 characters');
-  return {slug,name:input.name.trim(),description:input.description.trim(),version:input.version,input_schema:input.inputSchema,output_schema:input.outputSchema,artifact:input.artifact,test_report:input.testReport&&typeof input.testReport==='object'&&!Array.isArray(input.testReport)?input.testReport:{status:'not_run'}};
+  const testReport=input.testReport&&typeof input.testReport==='object'&&!Array.isArray(input.testReport)?input.testReport:{status:'not_run'};
+  let reportSize;
+  try{reportSize=JSON.stringify(testReport).length}catch{throw invalid('Test report must be valid JSON data')}
+  if(reportSize>8000)throw invalid('Test report must be no larger than 8 KB');
+  return {slug,name:input.name.trim(),description:input.description.trim(),version:input.version,input_schema:input.inputSchema,output_schema:input.outputSchema,artifact:input.artifact,test_report:testReport};
 }
