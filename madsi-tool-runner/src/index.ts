@@ -136,6 +136,11 @@ export default {
       return json(401, { error: "unauthorized" });
     }
 
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType !== "application/json") {
+      return json(415, { error: "content_type_must_be_json" });
+    }
+
     const declaredLength = Number(request.headers.get("content-length") ?? 0);
     if (declaredLength > MAX_BODY_BYTES) {
       return json(413, { error: "request_too_large" });
