@@ -18,3 +18,29 @@ export function validateToolProposal(input){
   if(reportSize>8000)throw invalid('Test report must be no larger than 8 KB');
   return {slug,name:input.name.trim(),description:input.description.trim(),version:input.version,input_schema:input.inputSchema,output_schema:input.outputSchema,artifact:input.artifact,test_report:testReport};
 }
+
+const STATIC_RULES=[
+  {id:'dynamic-code',pattern:/\\b(?:eval|Function)\\s*\\(/,severity:'high',message:'Dynamic code evaluation detected.'},
+  {id:'dynamic-import',pattern:/\\bimport\\s*\\(/,severity:'high',message:'Dynamic imports require manual dependency review.'},
+  {id:'network-access',pattern:/\\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\\b/,severity:'high',message:'Network-capable API reference detected.'},
+  {id:'runtime-process',pattern:/\\b(?:process|Deno|Bun|child_process|execSync|spawn)\\b/,severity:'high',message:'Host or process runtime reference detected.'},
+  {id:'filesystem',pattern:/\\b(?:readFile|writeFile|openSync|localStorage|indexedDB)\\b/,severity:'medium',message:'Storage or filesystem API reference detected.'},
+  {id:'credential-pattern',pattern:/\\b(?:secret|api[_-]?key|access[_-]?token|password)\\b/i,severity:'medium',message:'Credential-related identifier detected; inspect for hard-coded secrets.'}
+];
+export async function analyzeToolArtifact(artifact){
+  if(typeof artifact!=='string'||!artifact.trim()||artifact.length>30000)throw invalid('Artifact must contain 1–30000 characters');
+  const digestBytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(artifact)));
+  const sha256=Array.from(digestBytes,b=>b.toString(16).padStart(2,'0')).join('');
+  const findings=STATIC_RULES.filter(rule=>rule.pattern.test(artifact)).map(({id,severity,message})=>({id,severity,message}));
+  const lines=artifact.split(/\\r?\\n/).length;
+  return {
+    analyzer:'madsi-static-review-v1',
+    artifact_sha256:sha256,
+    artifact_bytes:new TextEncoder().encode(artifact).length,
+    line_count:lines,
+    findings,
+    result:findings.some(item=>item.severity==='high')?'manual_review_required':findings.length?'review_recommended':'no_known_risky_patterns_detected',
+    execution_enabled:false,
+    note:'Static pattern screening only. This is not a security certification and does not execute or prove the artifact safe.'
+  };
+}
