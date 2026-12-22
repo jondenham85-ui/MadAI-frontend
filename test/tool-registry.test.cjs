@@ -6,3 +6,5 @@ test('accepts a bounded tool proposal and normalizes its slug',async()=>{const v
 test('rejects reserved or malformed slugs',async()=>{const validateToolProposal=await load();for(const slug of ['tools','BadSlug','a','has space'])assert.throws(()=>validateToolProposal({...valid,slug}));});
 test('rejects missing artifacts and oversized source',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({...valid,artifact:''}));assert.throws(()=>validateToolProposal({...valid,artifact:'x'.repeat(30001)}));});
 test('rejects non-object schemas',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({...valid,inputSchema:[]}));});
+
+test('rejects invalid proposals with a client validation status',async()=>{const validateToolProposal=await load();assert.throws(()=>validateToolProposal({}),error=>error.status===400);assert.throws(()=>validateToolProposal({...{slug:'csv-cleaner',name:'CSV Cleaner',description:'Validate CSV files',version:1,inputSchema:{},outputSchema:{},artifact:'export const run = true;'},name:''}),error=>error.status===400);});
