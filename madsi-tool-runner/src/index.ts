@@ -130,7 +130,7 @@ export default {
     }
 
     const authorization = request.headers.get("authorization") ?? "";
-    const bearer = authorization.match(/^Bearer ([^\\s]+)$/i);
+    const bearer = authorization.match(/^Bearer ([^\s]+)$/i);
     const configuredToken = typeof env.MADSI_RUNNER_TOKEN === "string" ? env.MADSI_RUNNER_TOKEN : "";
     if (!bearer || !configuredToken || !constantTimeEqual(bearer[1], configuredToken)) {
       return json(401, { error: "unauthorized" });
