@@ -22,10 +22,10 @@ export function validateToolProposal(input){
 const STATIC_RULES=[
   {id:'dynamic-code',pattern:/\b(?:eval|Function)\s*\(/,severity:'high',message:'Dynamic code evaluation detected.'},
   {id:'dynamic-import',pattern:/\bimport\s*\(/,severity:'high',message:'Dynamic imports require manual dependency review.'},
-  {id:'network-access',pattern:/\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\\b/,severity:'high',message:'Network-capable API reference detected.'},
-  {id:'runtime-process',pattern:/\b(?:process|Deno|Bun|child_process|execSync|spawn)\\b/,severity:'high',message:'Host or process runtime reference detected.'},
-  {id:'filesystem',pattern:/\b(?:readFile|writeFile|openSync|localStorage|indexedDB)\\b/,severity:'medium',message:'Storage or filesystem API reference detected.'},
-  {id:'credential-pattern',pattern:/\b(?:secret|api[_-]?key|access[_-]?token|password)\\b/i,severity:'medium',message:'Credential-related identifier detected; inspect for hard-coded secrets.'}
+  {id:'network-access',pattern:/\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\b/,severity:'high',message:'Network-capable API reference detected.'},
+  {id:'runtime-process',pattern:/\b(?:process|Deno|Bun|child_process|execSync|spawn)\b/,severity:'high',message:'Host or process runtime reference detected.'},
+  {id:'filesystem',pattern:/\b(?:readFile|writeFile|openSync|localStorage|indexedDB)\b/,severity:'medium',message:'Storage or filesystem API reference detected.'},
+  {id:'credential-pattern',pattern:/\b(?:secret|api[_-]?key|access[_-]?token|password)\b/i,severity:'medium',message:'Credential-related identifier detected; inspect for hard-coded secrets.'}
 ];
 export async function analyzeToolArtifact(artifact){
   if(typeof artifact!=='string'||!artifact.trim()||artifact.length>30000)throw invalid('Artifact must contain 1–30000 characters');
