@@ -45,3 +45,20 @@ test('runner rejects missing or malformed bearer credentials before execution', 
 test('runner applies a Dynamic Worker subrequest limit in addition to CPU and network limits', () => {
   assert.match(source, /limits: \{ cpuMs: CPU_MS, subRequests: 1 \}/);
 });
+
+test('runner accepts only a single well-formed bearer credential and fails closed without a configured secret', () => {
+  assert.match(source, /const authorization = request\.headers\.get\("authorization"\) \?\? ""/);
+  assert.match(source, /authorization\.match\(\/\^Bearer \(\[\^\\\\s\]\+\)\$\/i\)/);
+  assert.match(source, /typeof env\.MADSI_RUNNER_TOKEN === "string"/);
+  assert.match(source, /!bearer \|\| !configuredToken \|\| !constantTimeEqual\(bearer\[1\], configuredToken\)/);
+});
+
+test('runner does not return runtime stack traces or internal error messages', () => {
+  assert.match(source, /return json\(422, \{ error: "tool_execution_failed" \}\)/);
+  assert.match(source, /Do not return stack traces or runtime internals/);
+});
+
+test('runner enforces a strict output byte ceiling before returning results', () => {
+  assert.match(source, /new TextEncoder\(\)\.encode\(encoded\)\.byteLength > MAX_OUTPUT_BYTES/);
+  assert.match(source, /tool_output_too_large/);
+});
