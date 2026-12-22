@@ -344,7 +344,8 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
       // MADSI_TOOL_REGISTRY: owner-managed proposals; generated code is stored as an artifact and NEVER executed dynamically.
       if(path==='/tools'&&req.method==='GET'){
         const rows=await db('madsi_tools?select=id,slug,name,description,version,status,input_schema,output_schema,artifact,test_report,created_at,updated_at&order=updated_at.desc&limit=100');
-        return reply(200,{tools:(rows||[]).filter(tool=>isOwner||tool.status==='approved'),executionEnabled:false});
+        const visible=(rows||[]).filter(tool=>isOwner||tool.status==='approved').map(tool=>{if(isOwner)return tool;const {artifact,...publicTool}=tool;return publicTool;});
+        return reply(200,{tools:visible,executionEnabled:false});
       }
       if(path==='/tools'&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
