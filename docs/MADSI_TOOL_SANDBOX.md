@@ -63,3 +63,20 @@ Execution must remain disabled until all of the following are demonstrated in a 
 6. Run the release gates, then enable a narrowly scoped first-party tool.
 
 **Current status:** Registry proposal handling and owner-only static artifact screening are implemented in the draft branch. The static scanner is a lightweight heuristic only. There is still no isolated execution runtime, no contract test runner, and no customer-facing tool execution. No registry artifact is executable. Do not enable execution in the production Edge Function as a shortcut.
+
+## Cloudflare runner implementation checkpoint
+
+A separate scaffold now exists at `madsi-tool-runner/`. It uses Cloudflare Dynamic Workers through a Worker Loader binding rather than Workers for Platforms dispatch namespaces. The connected Cloudflare account currently returns an access/provisioning error when dispatch namespaces are queried, so the design does not depend on that product being enabled.
+
+The separate runner scaffold:
+- loads one fresh Dynamic Worker per request;
+- passes no host environment bindings to generated code;
+- sets `globalOutbound: null` to deny outbound network access;
+- sets a 50 ms CPU limit and a five-second host timeout;
+- bounds request, input, and output sizes;
+- requires a server-side `MADSI_RUNNER_TOKEN` secret;
+- is not yet deployed or connected to the registry.
+
+The existing `mad-ai-frontend` and `madsi-inference` Workers were inspected. Neither currently has a Worker Loader binding. The inference Worker contains live service bindings and provider configuration, so it must not be repurposed as the generated-code execution environment.
+
+**Remaining before any tool can run:** deploy the separate runner to a non-production Worker, configure its secret, add owner/session verification in the server-side registry caller, validate JSON schemas, add rate/concurrency limits and immutable version/audit records, and pass the adversarial sandbox test suite. The current scaffold is not connected to production and is not customer-facing.
