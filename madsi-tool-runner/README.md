@@ -10,6 +10,7 @@ This is a separate Cloudflare Worker project for owner-approved MADSI tool exper
 - CPU is capped at 50 ms; the host enforces a five-second wall-clock timeout.
 - Request, source, input, and output sizes are bounded.
 - The runner requires a separately configured `MADSI_RUNNER_TOKEN` secret.
+- Every execution request must include the exact SHA-256 digest recorded during owner static review; the runner recomputes it and rejects mismatches.
 - Tool source is treated as an async function body and must return a JSON-serializable value. It receives one read-only-by-convention `input` value. Do not assume JavaScript objects are intrinsically immutable; the input is isolated to this invocation.
 - The endpoint is not wired to the MADSI UI or production tool registry. It is not customer-facing.
 
