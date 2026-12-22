@@ -1,10 +1,8 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
-import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
-
 export default defineConfig({
   worker: defineWorker({
     name: "madsi-tool-runner",
-    entrypoint,
+    entrypoint: "./src/index.ts",
     compatibilityDate: "2026-12-17",
     observability: {
       enabled: true,
