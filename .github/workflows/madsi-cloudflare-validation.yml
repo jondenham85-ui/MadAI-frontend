@@ -141,6 +141,68 @@ jobs:
           END
           $tool_audit_check$;
           SQL
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_madsi_tool_lifecycle_rpcs.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create or replace function auth.role() returns text
+          language sql stable
+          as $ select current_setting('request.jwt.claim.role', true) $;
+          grant usage on schema public, auth to service_role;
+          set role service_role;
+          select set_config('request.jwt.claim.role', 'service_role', false);
+          DO $tool_lifecycle_check$
+          DECLARE
+            v_result jsonb;
+            v_tool_id uuid;
+            v_actor uuid := '11111111-1111-4111-8111-111111111111';
+          BEGIN
+            v_result := public.madsi_create_tool_proposal(
+              jsonb_build_object(
+                'slug', 'lifecycle-check',
+                'name', 'Lifecycle Check',
+                'description', 'Disposable migration validation tool.',
+                'version', 1,
+                'input_schema', '{"type":"object"}'::jsonb,
+                'output_schema', '{"type":"object"}'::jsonb,
+                'artifact', 'export function run(input) { return input; }',
+                'artifact_sha256', repeat('a', 64),
+                'test_report', '{"status":"not_run"}'::jsonb
+              ), v_actor
+            );
+            v_tool_id := (v_result->'tool'->>'id')::uuid;
+            IF (SELECT count(*) FROM public.madsi_tool_versions WHERE tool_id = v_tool_id) <> 1 THEN
+              RAISE EXCEPTION 'Proposal must atomically create one immutable source snapshot';
+            END IF;
+            IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id AND event_type = 'proposal_created') <> 1 THEN
+              RAISE EXCEPTION 'Proposal creation audit event is missing';
+            END IF;
+            BEGIN
+              PERFORM public.madsi_transition_tool(v_tool_id, 'approve', v_actor, '{}'::jsonb);
+              RAISE EXCEPTION 'Approval must require a completed static review';
+            EXCEPTION WHEN SQLSTATE '55000' THEN
+              NULL;
+            END;
+            PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
+              jsonb_build_object('artifact_sha256', repeat('b', 64), 'result', 'test'));
+            RAISE EXCEPTION 'Static review must reject a mismatched artifact digest';
+          EXCEPTION WHEN SQLSTATE '22023' THEN
+            -- The mismatch check is expected; continue with the valid digest in a fresh block.
+            PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
+              jsonb_build_object('artifact_sha256', repeat('a', 64), 'result', 'no_known_risky_patterns_detected'));
+            PERFORM public.madsi_transition_tool(v_tool_id, 'approve', v_actor, '{}'::jsonb);
+            PERFORM public.madsi_transition_tool(v_tool_id, 'disable', v_actor, '{}'::jsonb);
+            IF (SELECT count(*) FROM public.madsi_tool_events WHERE tool_id = v_tool_id) <> 4 THEN
+              RAISE EXCEPTION 'Expected create, static review, approval and disable audit events';
+            END IF;
+            BEGIN
+              UPDATE public.madsi_tool_versions SET artifact = 'tampered' WHERE tool_id = v_tool_id;
+              RAISE EXCEPTION 'Immutable source snapshot accepted an update';
+            EXCEPTION WHEN raise_exception THEN
+              IF SQLERRM = 'Immutable source snapshot accepted an update' THEN RAISE; END IF;
+            END;
+          END
+          $tool_lifecycle_check$;
+          RESET ROLE;
+          SQL
 
       - name: Install existing application dependencies
         run: npm install --no-audit --no-fund
