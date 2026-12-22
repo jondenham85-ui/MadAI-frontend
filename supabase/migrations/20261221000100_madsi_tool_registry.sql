@@ -9,7 +9,9 @@ create table if not exists public.madsi_tools (
   input_schema jsonb not null default '{}'::jsonb,
   output_schema jsonb not null default '{}'::jsonb,
   artifact text not null check (char_length(artifact) between 1 and 30000),
-  artifact_sha256 text check (artifact_sha256 is null or artifact_sha256 ~ '^[a-f0-9]{64}
+  artifact_sha256 text check (
+    artifact_sha256 is null or artifact_sha256 ~ '^[a-f0-9]{64}$'
+  ),
   test_report jsonb not null default '{"status":"not_run"}'::jsonb,
   created_by uuid not null references auth.users(id) on delete restrict,
   updated_by uuid not null references auth.users(id) on delete restrict,
@@ -18,20 +20,11 @@ create table if not exists public.madsi_tools (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index if not exists madsi_tools_status_updated_idx on public.madsi_tools(status, updated_at desc);
+
+create index if not exists madsi_tools_status_updated_idx
+  on public.madsi_tools(status, updated_at desc);
+
 alter table public.madsi_tools enable row level security;
--- All access is mediated by the owner-checked MADSI Edge Function using the service role.
-revoke all on public.madsi_tools from anon, authenticated;
-),
-  test_report jsonb not null default '{"status":"not_run"}'::jsonb,
-  created_by uuid not null references auth.users(id) on delete restrict,
-  updated_by uuid not null references auth.users(id) on delete restrict,
-  approved_by uuid references auth.users(id) on delete restrict,
-  approved_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-create index if not exists madsi_tools_status_updated_idx on public.madsi_tools(status, updated_at desc);
-alter table public.madsi_tools enable row level security;
+
 -- All access is mediated by the owner-checked MADSI Edge Function using the service role.
 revoke all on public.madsi_tools from anon, authenticated;
