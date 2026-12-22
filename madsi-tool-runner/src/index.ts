@@ -182,6 +182,9 @@ export default {
 
     try {
       const result = await runIsolated(env, body.artifact, body.input);
+      if (result === undefined) {
+        return json(422, { error: "tool_result_missing" });
+      }
       let encoded: string | undefined;
       try {
         encoded = JSON.stringify({ result });
