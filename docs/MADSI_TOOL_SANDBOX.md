@@ -64,6 +64,12 @@ Execution must remain disabled until all of the following are demonstrated in a 
 
 **Current status:** Registry proposal handling and owner-only static artifact screening are implemented in the draft branch. The static scanner is a lightweight heuristic only. There is still no isolated execution runtime, no contract test runner, and no customer-facing tool execution. No registry artifact is executable. Do not enable execution in the production Edge Function as a shortcut.
 
+## Immutable version and audit storage checkpoint
+
+A follow-on migration adds `madsi_tool_versions` and `madsi_tool_events` as append-only tables. Version rows retain the exact source, schemas, SHA-256 digest, review report, actor, and creation time. Audit events record lifecycle milestones without storing raw secrets or execution payloads. Both tables have RLS enabled, direct anon/authenticated access revoked, and database triggers that reject updates and deletes. The disposable PostgreSQL validation workflow checks these controls.
+
+These tables are schema foundations only: the current proposal and analysis routes do not yet populate them. The migration has not been applied to production. The next integration step must write a version snapshot and audit event transactionally when a proposal is created or reviewed, then ensure every staging request references that immutable version and digest.
+
 ## Cloudflare runner implementation checkpoint
 
 A separate scaffold now exists at `madsi-tool-runner/`. It uses Cloudflare Dynamic Workers through a Worker Loader binding rather than Workers for Platforms dispatch namespaces. The connected Cloudflare account currently returns an access/provisioning error when dispatch namespaces are queried, so the design does not depend on that product being enabled.
