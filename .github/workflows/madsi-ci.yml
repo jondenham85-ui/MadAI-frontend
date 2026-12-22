@@ -37,6 +37,9 @@ jobs:
         run: npm run build
         working-directory: madsi-tool-runner
 
+      - name: Test isolated MADSI tool runner request boundaries
+        run: npm run test:runner
+
       - name: Remove generated runner build output
         run: rm -rf .cloudflare
         working-directory: madsi-tool-runner
