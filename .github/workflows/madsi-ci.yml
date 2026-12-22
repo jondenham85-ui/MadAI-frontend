@@ -29,6 +29,10 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Build isolated MADSI tool runner without deploying
+        run: npm run build
+        working-directory: madsi-tool-runner
+
       - name: Typecheck
         run: npm run typecheck
 
