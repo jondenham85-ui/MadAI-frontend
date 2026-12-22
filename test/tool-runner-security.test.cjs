@@ -36,3 +36,12 @@ test('runner requires the exact reviewed artifact SHA-256 digest', () => {
   assert.match(source, /artifact_digest_mismatch/);
   assert.match(source, /!\/\^\[a-f0-9\]\{64\}\$\//);
 });
+
+test('runner rejects missing or malformed bearer credentials before execution', () => {
+  assert.match(source, /authorization\.match\(\/\^Bearer/);
+  assert.match(source, /!configuredToken/);
+});
+
+test('runner applies a Dynamic Worker subrequest limit in addition to CPU and network limits', () => {
+  assert.match(source, /limits: \{ cpuMs: CPU_MS, subRequests: 1 \}/);
+});
