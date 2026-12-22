@@ -11,6 +11,8 @@ export function validateToolProposal(input){
   if(!Number.isInteger(input.version)||input.version<1||input.version>1000)throw invalid('Tool version must be a positive integer');
   const schema=value=>value&&typeof value==='object'&&!Array.isArray(value)&&JSON.stringify(value).length<=12000;
   if(!schema(input.inputSchema)||!schema(input.outputSchema))throw invalid('Input and output schemas must be JSON objects no larger than 12 KB each');
+  validateJsonSchemaDefinition(input.inputSchema,'$.input');
+  validateJsonSchemaDefinition(input.outputSchema,'$.output');
   if(typeof input.artifact!=='string'||!input.artifact.trim()||input.artifact.length>30000)throw invalid('Tool artifact must contain 1–30000 characters');
   const testReport=input.testReport&&typeof input.testReport==='object'&&!Array.isArray(input.testReport)?input.testReport:{status:'not_run'};
   let reportSize;
