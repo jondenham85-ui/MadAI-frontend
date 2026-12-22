@@ -12,9 +12,9 @@ test('runner requires a server-side bearer token', () => {
 
 test('generated code receives no host bindings and has outbound network denied', () => {
   assert.match(source, /globalOutbound: null/);
-  assert.match(source, /env:\s*\{/);
-  assert.doesNotMatch(source, /env:\s*\{\s*[^}]+\}/);
-  assert.match(source, /env: Env/);
+  const loadOptions = source.match(/env\.LOADER\.load\(\{([\s\S]*?)\n  \}\);/);
+  assert.ok(loadOptions, 'Dynamic Worker loader options must be present');
+  assert.doesNotMatch(loadOptions[1], /\benv\s*:/, 'No host environment is passed into generated code');
 });
 
 test('each run is CPU and wall-clock bounded', () => {
