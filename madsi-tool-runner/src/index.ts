@@ -1,5 +1,3 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
-
 interface Env {
   LOADER: WorkerLoader;
   MADSI_RUNNER_TOKEN: string;
