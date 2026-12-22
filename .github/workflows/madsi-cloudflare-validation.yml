@@ -181,11 +181,13 @@ jobs:
             EXCEPTION WHEN SQLSTATE '55000' THEN
               NULL;
             END;
-            PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
-              jsonb_build_object('artifact_sha256', repeat('b', 64), 'result', 'test'));
-            RAISE EXCEPTION 'Static review must reject a mismatched artifact digest';
-          EXCEPTION WHEN SQLSTATE '22023' THEN
-            -- The mismatch check is expected; continue with the valid digest in a fresh block.
+            BEGIN
+              PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
+                jsonb_build_object('artifact_sha256', repeat('b', 64), 'result', 'test'));
+              RAISE EXCEPTION 'Static review must reject a mismatched artifact digest';
+            EXCEPTION WHEN SQLSTATE '22023' THEN
+              NULL;
+            END;
             PERFORM public.madsi_transition_tool(v_tool_id, 'analyze', v_actor,
               jsonb_build_object(
                 'artifact_sha256', repeat('a', 64),
