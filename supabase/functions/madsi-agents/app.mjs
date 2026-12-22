@@ -359,7 +359,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         const runnerToken=getEnv('MADSI_RUNNER_TOKEN');
         let parsedRunnerUrl;
         try{parsedRunnerUrl=new URL(runnerUrl)}catch{throw fault(503,'Isolated staging runner is not configured')}
-        if(parsedRunnerUrl.protocol!=='https:'||!runnerToken)throw fault(503,'Isolated staging runner credentials are not configured');
+        if(parsedRunnerUrl.protocol!=='https:'||!parsedRunnerUrl.hostname.endsWith('.workers.dev')||parsedRunnerUrl.port||parsedRunnerUrl.username||parsedRunnerUrl.password||parsedRunnerUrl.search||parsedRunnerUrl.hash||!runnerToken)throw fault(503,'Isolated staging runner must use its dedicated HTTPS workers.dev endpoint and configured credentials');
         await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'staging_requested',metadata:{artifact_sha256:version.artifact_sha256,mode:'owner_only_staging'}}});
         let response;
         try{
