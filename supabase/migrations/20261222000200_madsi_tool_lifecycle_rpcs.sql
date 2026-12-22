@@ -17,7 +17,7 @@ begin
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
     raise exception 'valid actor required' using errcode = '22023';
   end if;
-  if jsonb_typeof(p_tool) <> 'object'
+  if jsonb_typeof(p_tool) is distinct from 'object'
      or coalesce(p_tool->>'artifact_sha256', '') !~ '^[a-f0-9]{64}$' then
     raise exception 'valid tool payload and artifact digest required' using errcode = '22023';
   end if;
@@ -73,7 +73,7 @@ begin
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
     raise exception 'valid actor required' using errcode = '22023';
   end if;
-  if p_action not in ('analyze', 'approve', 'disable') then
+  if p_action is null or p_action not in ('analyze', 'approve', 'disable') then
     raise exception 'unsupported tool action' using errcode = '22023';
   end if;
   if pg_column_size(coalesce(p_review_report, '{}'::jsonb)) > 8192 then
@@ -105,7 +105,7 @@ begin
     returning * into v_tool;
     v_event := 'static_review_completed';
   elsif p_action = 'approve' then
-    if v_tool.artifact_sha256 is null or v_tool.test_report->>'status' <> 'static_review' then
+    if v_tool.artifact_sha256 is null or coalesce(v_tool.test_report->>'status', '') <> 'static_review' then
       raise exception 'static review is required before approval' using errcode = '55000';
     end if;
     update public.madsi_tools
