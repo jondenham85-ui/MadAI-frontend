@@ -29,3 +29,10 @@ test('request, input, and output sizes are bounded', () => {
   assert.match(source, /MAX_OUTPUT_BYTES/);
   assert.match(source, /MAX_ARTIFACT_CHARS/);
 });
+
+test('runner requires the exact reviewed artifact SHA-256 digest', () => {
+  assert.match(source, /artifact_sha256: string/);
+  assert.match(source, /crypto\.subtle\.digest\(\s*"SHA-256"/);
+  assert.match(source, /artifact_digest_mismatch/);
+  assert.match(source, /!\/\^\[a-f0-9\]\{64\}\$\//);
+});
