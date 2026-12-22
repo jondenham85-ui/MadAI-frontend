@@ -2,7 +2,7 @@
 
 ## Current safety boundary
 
-The Tool Registry is a proposal and review system only. It stores source artifacts and JSON contracts. The production MADSI Agents Edge Function must never evaluate, import, dynamically load, or execute registry artifact text. A registry status of `approved` means approved for technical integration review only; it is not permission to execute, publish, or expose a tool to customers.
+The Tool Registry is a proposal and review system only. It stores source artifacts and JSON contracts. The owner-only static review endpoint computes a SHA-256 digest and screens for selected dynamic-code, network, process, filesystem, and credential-related patterns. It does not execute source code. Static findings are heuristics, not proof of safety; a clean result is not a security certification. The production MADSI Agents Edge Function must never evaluate, import, dynamically load, or execute registry artifact text. A registry status of `approved` means approved for technical integration review only; it is not permission to execute, publish, or expose a tool to customers.
 
 ## Required architecture before execution is enabled
 
@@ -62,4 +62,4 @@ Execution must remain disabled until all of the following are demonstrated in a 
 5. Add owner-only staging and explicit release approval.
 6. Run the release gates, then enable a narrowly scoped first-party tool.
 
-**Current status:** This document is a design and release contract, not an execution implementation. No registry artifact is executable. Do not enable execution in the production Edge Function as a shortcut.
+**Current status:** Registry proposal handling and owner-only static artifact screening are implemented in the draft branch. The static scanner is a lightweight heuristic only. There is still no isolated execution runtime, no contract test runner, and no customer-facing tool execution. No registry artifact is executable. Do not enable execution in the production Edge Function as a shortcut.
