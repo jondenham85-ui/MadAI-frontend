@@ -62,3 +62,8 @@ test('runner enforces a strict output byte ceiling before returning results', ()
   assert.match(source, /new TextEncoder\(\)\.encode\(encoded\)\.byteLength > MAX_OUTPUT_BYTES/);
   assert.match(source, /tool_output_too_large/);
 });
+
+test('runner rejects undefined results rather than returning a false success', () => {
+  assert.match(source, /if \(result === undefined\)/);
+  assert.match(source, /tool_result_missing/);
+});
