@@ -129,8 +129,10 @@ export default {
       return json(405, { error: "method_not_allowed" });
     }
 
-    const supplied = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-    if (!constantTimeEqual(supplied, env.MADSI_RUNNER_TOKEN)) {
+    const authorization = request.headers.get("authorization") ?? "";
+    const bearer = authorization.match(/^Bearer ([^\\s]+)$/i);
+    const configuredToken = typeof env.MADSI_RUNNER_TOKEN === "string" ? env.MADSI_RUNNER_TOKEN : "";
+    if (!bearer || !configuredToken || !constantTimeEqual(bearer[1], configuredToken)) {
       return json(401, { error: "unauthorized" });
     }
 
