@@ -19,7 +19,10 @@ Use the Cloudflare CLI already selected by the repository's Cloudflare configura
 
 ```sh
 cd madsi-tool-runner
-npx cf dev
+npm run dev
+
+# Build and validate the Worker locally; this does not deploy it.
+npm run build
 ```
 
 Before any deployment, add the runner token as a Cloudflare Worker secret using the approved Cloudflare account and validate the Worker Loader binding is provisioned. Never commit the token.
