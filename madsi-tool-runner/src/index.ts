@@ -17,6 +17,7 @@ interface Env {
 
 type RunRequest = {
   artifact: string;
+  artifact_sha256: string;
   input: unknown;
 };
 
@@ -156,8 +157,19 @@ export default {
 
     if (!isRecord(body) || typeof body.artifact !== "string" ||
         !body.artifact.trim() || body.artifact.length > MAX_ARTIFACT_CHARS ||
+        typeof body.artifact_sha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(body.artifact_sha256) ||
         !("input" in body)) {
       return json(400, { error: "invalid_tool_request" });
+    }
+
+    const digestBytes = new Uint8Array(await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(body.artifact),
+    ));
+    const actualDigest = Array.from(digestBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (!constantTimeEqual(actualDigest, body.artifact_sha256)) {
+      return json(409, { error: "artifact_digest_mismatch" });
     }
 
     const inputJson = JSON.stringify(body.input);
