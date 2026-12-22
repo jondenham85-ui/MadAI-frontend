@@ -53,6 +53,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+class BodyTooLarge extends Error {}
+
+async function readBoundedBody(request: Request): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new BodyTooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function runIsolated(env: Env, artifact: string, input: unknown): Promise<unknown> {
   // A new Dynamic Worker is created for every call. It receives no application
   // bindings, secrets, storage, or outbound network access.
@@ -110,12 +140,11 @@ export default {
 
     let raw: string;
     try {
-      raw = await request.text();
-    } catch {
-      return json(400, { error: "invalid_request" });
-    }
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-      return json(413, { error: "request_too_large" });
+      raw = await readBoundedBody(request);
+    } catch (error) {
+      return error instanceof BodyTooLarge
+        ? json(413, { error: "request_too_large" })
+        : json(400, { error: "invalid_request" });
     }
 
     let body: RunRequest;
