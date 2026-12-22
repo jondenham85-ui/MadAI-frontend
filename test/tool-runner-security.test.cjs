@@ -19,7 +19,7 @@ test('generated code receives no host bindings and has outbound network denied',
 
 test('each run is CPU and wall-clock bounded', () => {
   assert.match(source, /const CPU_MS = 50/);
-  assert.match(source, /limits: \{ cpuMs: CPU_MS \}/);
+  assert.match(source, /limits: \\{ cpuMs: CPU_MS, subRequests: 1 \\}/);
   assert.match(source, /const TIMEOUT_MS = 5_000/);
 });
 
