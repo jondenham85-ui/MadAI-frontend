@@ -108,6 +108,39 @@ jobs:
           END
           $tool_registry_check$;
           SQL
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_madsi_tool_versions_and_events.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $tool_audit_check$
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public' AND c.relname = 'madsi_tool_versions' AND c.relrowsecurity
+            ) OR NOT EXISTS (
+              SELECT 1 FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public' AND c.relname = 'madsi_tool_events' AND c.relrowsecurity
+            ) THEN
+              RAISE EXCEPTION 'Immutable tool tables must have RLS enabled';
+            END IF;
+            IF has_table_privilege('anon', 'public.madsi_tool_versions', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.madsi_tool_versions', 'SELECT')
+               OR has_table_privilege('anon', 'public.madsi_tool_events', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.madsi_tool_events', 'INSERT') THEN
+              RAISE EXCEPTION 'Direct client access to version and audit tables must remain revoked';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_trigger
+              WHERE tgname = 'madsi_tool_versions_immutable' AND NOT tgisinternal
+            ) OR NOT EXISTS (
+              SELECT 1 FROM pg_trigger
+              WHERE tgname = 'madsi_tool_events_immutable' AND NOT tgisinternal
+            ) THEN
+              RAISE EXCEPTION 'Append-only mutation guards are missing';
+            END IF;
+          END
+          $tool_audit_check$;
+          SQL
 
       - name: Install existing application dependencies
         run: npm install --no-audit --no-fund
