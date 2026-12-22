@@ -50,6 +50,8 @@ alter table public.madsi_tool_events enable row level security;
 
 revoke all on public.madsi_tool_versions from anon, authenticated;
 revoke all on public.madsi_tool_events from anon, authenticated;
+grant select, insert on public.madsi_tool_versions to service_role;
+grant select, insert on public.madsi_tool_events to service_role;
 
 create or replace function public.reject_madsi_tool_record_mutation()
 returns trigger
