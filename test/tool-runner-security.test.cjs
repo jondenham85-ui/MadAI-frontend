@@ -67,3 +67,13 @@ test('runner rejects undefined results rather than returning a false success', (
   assert.match(source, /if \(result === undefined\)/);
   assert.match(source, /tool_result_missing/);
 });
+
+test('runner accepts only JSON request bodies', () => {
+  assert.match(source, /contentType !== "application\/json"/);
+  assert.match(source, /content_type_must_be_json/);
+});
+
+test('each invocation creates a fresh Dynamic Worker rather than reusing executable state', () => {
+  assert.match(source, /env\.LOADER\.load\(/);
+  assert.doesNotMatch(source, /env\.LOADER\.get\(/);
+});
