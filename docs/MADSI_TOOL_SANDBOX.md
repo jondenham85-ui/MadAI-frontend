@@ -75,6 +75,7 @@ The separate runner scaffold:
 - sets a 50 ms CPU limit and a five-second host response deadline;
 - bounds request, input, and output sizes;
 - requires a server-side `MADSI_RUNNER_TOKEN` secret;
+- requires the caller to supply the SHA-256 digest recorded by static review and rejects any artifact whose digest does not match;
 - is not yet deployed or connected to the registry.
 
 The existing `mad-ai-frontend` and `madsi-inference` Workers were inspected. Neither currently has a Worker Loader binding. The inference Worker contains live service bindings and provider configuration, so it must not be repurposed as the generated-code execution environment.
