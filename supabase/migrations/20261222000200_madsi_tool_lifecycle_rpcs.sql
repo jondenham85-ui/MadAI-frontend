@@ -64,6 +64,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_tool public.madsi_tools%rowtype;
+  v_version_id uuid;
   v_event text;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
@@ -89,6 +90,8 @@ begin
   if v_tool.status = 'disabled' then
     raise exception 'disabled tool proposals cannot be changed' using errcode = '55000';
   end if;
+  select id into v_version_id from public.madsi_tool_versions
+  where tool_id = p_tool_id and version = v_tool.version;
 
   if p_action = 'analyze' then
     if coalesce(p_review_report->>'artifact_sha256', '') <> v_tool.artifact_sha256 then
@@ -119,8 +122,8 @@ begin
     v_event := 'disabled';
   end if;
 
-  insert into public.madsi_tool_events (tool_id, actor_id, event_type, metadata)
-  values (v_tool.id, p_actor, v_event,
+  insert into public.madsi_tool_events (tool_id, version_id, actor_id, event_type, metadata)
+  values (v_tool.id, v_version_id, p_actor, v_event,
     case when p_action = 'analyze'
       then jsonb_build_object('artifact_sha256', v_tool.artifact_sha256, 'analysis', p_review_report)
       else jsonb_build_object('status', v_tool.status, 'version', v_tool.version)
