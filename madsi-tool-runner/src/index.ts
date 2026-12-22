@@ -1,0 +1,154 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+
+interface Env {
+  LOADER: WorkerLoader;
+  MADSI_RUNNER_TOKEN: string;
+}
+
+type RunRequest = {
+  artifact: string;
+  input: unknown;
+};
+
+const MAX_BODY_BYTES = 48_000;
+const MAX_ARTIFACT_CHARS = 30_000;
+const MAX_INPUT_BYTES = 16_000;
+const MAX_OUTPUT_BYTES = 32_000;
+const TIMEOUT_MS = 5_000;
+const CPU_MS = 50;
+const COMPATIBILITY_DATE = "2026-12-17";
+
+function json(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+async function runIsolated(env: Env, artifact: string, input: unknown): Promise<unknown> {
+  // A new Dynamic Worker is created for every call. It receives no application
+  // bindings, secrets, storage, or outbound network access.
+  const inputLiteral = JSON.stringify(JSON.stringify(input));
+  const moduleSource = `
+    import { WorkerEntrypoint } from "cloudflare:workers";
+    export class Code extends WorkerEntrypoint {
+      async run() {
+        const input = JSON.parse(${inputLiteral});
+        return await (async () => {
+          ${artifact}
+        })();
+      }
+    }
+  `;
+
+  const sandbox = env.LOADER.load({
+    compatibilityDate: COMPATIBILITY_DATE,
+    mainModule: "tool.js",
+    modules: { "tool.js": moduleSource },
+    globalOutbound: null,
+    limits: { cpuMs: CPU_MS },
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Tool execution timed out")), TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([
+      sandbox.getEntrypoint<{ run(): Promise<unknown> }>("Code").run(),
+      timeout,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (request.method !== "POST") {
+      return json(405, { error: "method_not_allowed" });
+    }
+
+    const supplied = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    if (!constantTimeEqual(supplied, env.MADSI_RUNNER_TOKEN)) {
+      return json(401, { error: "unauthorized" });
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return json(413, { error: "request_too_large" });
+    }
+
+    let raw: string;
+    try {
+      raw = await request.text();
+    } catch {
+      return json(400, { error: "invalid_request" });
+    }
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return json(413, { error: "request_too_large" });
+    }
+
+    let body: RunRequest;
+    try {
+      body = JSON.parse(raw) as RunRequest;
+    } catch {
+      return json(400, { error: "invalid_json" });
+    }
+
+    if (!isRecord(body) || typeof body.artifact !== "string" ||
+        !body.artifact.trim() || body.artifact.length > MAX_ARTIFACT_CHARS ||
+        !("input" in body)) {
+      return json(400, { error: "invalid_tool_request" });
+    }
+
+    const inputJson = JSON.stringify(body.input);
+    if (inputJson === undefined ||
+        new TextEncoder().encode(inputJson).byteLength > MAX_INPUT_BYTES) {
+      return json(413, { error: "tool_input_too_large" });
+    }
+
+    try {
+      const result = await runIsolated(env, body.artifact, body.input);
+      let encoded: string;
+      try {
+        encoded = JSON.stringify({ result });
+      } catch {
+        return json(422, { error: "tool_result_not_json_serializable" });
+      }
+      if (encoded === undefined || new TextEncoder().encode(encoded).byteLength > MAX_OUTPUT_BYTES) {
+        return json(413, { error: "tool_output_too_large" });
+      }
+      return new Response(encoded, {
+        status: 200,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    } catch {
+      // Do not return stack traces or runtime internals to callers.
+      return json(422, { error: "tool_execution_failed" });
+    }
+  },
+};
