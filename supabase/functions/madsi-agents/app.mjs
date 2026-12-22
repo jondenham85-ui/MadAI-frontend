@@ -343,7 +343,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
 
       // MADSI_TOOL_REGISTRY: owner-managed proposals; generated code is stored as an artifact and NEVER executed dynamically.
       if(path==='/tools'&&req.method==='GET'){
-        const rows=await db('madsi_tools?select=id,slug,name,description,version,status,input_schema,output_schema,artifact,test_report,created_at,updated_at&order=updated_at.desc&limit=100');
+        const rows=await db('madsi_tools?select=id,slug,name,description,version,status,input_schema,output_schema,artifact,artifact_sha256,test_report,created_at,updated_at&order=updated_at.desc&limit=100');
         const visible=(rows||[]).filter(tool=>isOwner||tool.status==='approved').map(tool=>{if(isOwner)return tool;const {artifact,...publicTool}=tool;return publicTool;});
         return reply(200,{tools:visible,executionEnabled:false});
       }
@@ -364,7 +364,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         if(!existing)throw fault(404,'Tool proposal not found');
         if(existing.status==='disabled')throw fault(409,'Disabled tool proposals cannot be analyzed');
         const analysis=await analyzeToolArtifact(existing.artifact);
-        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{test_report:{status:'static_review',analysis},updated_by:userId,updated_at:new Date().toISOString()}}))?.[0];
+        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{artifact_sha256:analysis.artifact_sha256,test_report:{status:'static_review',analysis},updated_by:userId,updated_at:new Date().toISOString()}}))?.[0];
         if(!updated)throw fault(409,'Tool proposal changed before analysis could be saved');
         return reply(200,{tool:{id:updated.id,slug:updated.slug,status:updated.status,test_report:updated.test_report},analysis,executionEnabled:false});
       }
