@@ -28,3 +28,4 @@ alter table public.madsi_tools enable row level security;
 
 -- All access is mediated by the owner-checked MADSI Edge Function using the service role.
 revoke all on public.madsi_tools from anon, authenticated;
+grant all on public.madsi_tools to service_role;
