@@ -1,0 +1,8 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { validateToolProposal } = await import('../supabase/functions/madsi-agents/tool-registry.mjs');
+const valid={slug:'csv-cleaner',name:'CSV Cleaner',description:'Validate and normalize uploaded CSV data.',version:1,inputSchema:{type:'object'},outputSchema:{type:'object'},artifact:'export function run(input){ return input; }'};
+test('accepts a bounded tool proposal and normalizes its slug',()=>{const value=validateToolProposal({...valid,slug:' CSV-Cleaner '});assert.equal(value.slug,'csv-cleaner');assert.equal(value.test_report.status,'not_run');});
+test('rejects reserved or malformed slugs',()=>{for(const slug of ['tools','BadSlug','a','has space'])assert.throws(()=>validateToolProposal({...valid,slug}));});
+test('rejects missing artifacts and oversized source',()=>{assert.throws(()=>validateToolProposal({...valid,artifact:''}));assert.throws(()=>validateToolProposal({...valid,artifact:'x'.repeat(30001)}));});
+test('rejects non-object schemas',()=>{assert.throws(()=>validateToolProposal({...valid,inputSchema:[]}));});
