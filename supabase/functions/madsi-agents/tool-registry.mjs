@@ -1,8 +1,9 @@
 const SLUG=/^[a-z][a-z0-9-]{1,47}$/;
 const RESERVED=new Set(['admin','auth','billing','payments','system','tools','registry']);
 const plain=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
+const invalid=message=>Object.assign(new Error(message),{status:400});
 export function validateToolProposal(input){
-  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Tool proposal must be an object');
+  if(!input||typeof input!=='object'||Array.isArray(input))throw invalid('Tool proposal must be an object');
   const slug=typeof input.slug==='string'?input.slug.trim().toLowerCase():'';
   if(!SLUG.test(slug)||RESERVED.has(slug))throw new Error('Tool slug must be 2–48 lowercase letters, numbers or hyphens and cannot use a reserved name');
   if(!plain(input.name,100))throw new Error('Tool name must contain 1–100 characters');
