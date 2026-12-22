@@ -48,7 +48,7 @@ test('runner applies a Dynamic Worker subrequest limit in addition to CPU and ne
 
 test('runner accepts only a single well-formed bearer credential and fails closed without a configured secret', () => {
   assert.match(source, /const authorization = request\.headers\.get\("authorization"\) \?\? ""/);
-  assert.match(source, /authorization\.match\(\/\^Bearer \(\[\^\\\\s\]\+\)\$\/i\)/);
+  assert.ok(source.includes(String.raw`authorization.match(/^Bearer ([^\\s]+)$/i)`));
   assert.match(source, /typeof env\.MADSI_RUNNER_TOKEN === "string"/);
   assert.match(source, /!bearer \|\| !configuredToken \|\| !constantTimeEqual\(bearer\[1\], configuredToken\)/);
 });
