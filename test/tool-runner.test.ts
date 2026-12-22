@@ -13,7 +13,9 @@ const request = (body: unknown, headers: Record<string, string> = {}) =>
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-const env = (run: () => Promise<unknown>, capture?: (options: unknown) => void) => ({
+// The production binding is generic by design; this deliberately small fake
+// models only the entrypoint behavior needed by these request-boundary tests.
+const env = (run: () => Promise<unknown>, capture?: (options: unknown) => void): any => ({
   MADSI_RUNNER_TOKEN: token,
   LOADER: {
     load(options: unknown) {
