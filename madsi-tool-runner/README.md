@@ -19,6 +19,7 @@ Use the Cloudflare CLI already selected by the repository's Cloudflare configura
 
 ```sh
 cd madsi-tool-runner
+npm install
 npm run dev
 
 # Build and validate the Worker locally; this does not deploy it.
