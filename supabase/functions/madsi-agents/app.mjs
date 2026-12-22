@@ -3,6 +3,7 @@ import { evaluateMathRequest } from './calculator.mjs';
 import { parseAgentOutput } from './structured-output.mjs';
 import { resolveSession } from './session.mjs';
 import { Cron } from 'npm:croner@9.1.0';
+import { validateToolProposal } from './tool-registry.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENTS=Object.freeze({
@@ -338,6 +339,29 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
           await db('madsi_knowledge_revisions',{method:'POST',body:{knowledge_id:existing.id,version:existing.version,title:existing.title,category:existing.category,content:existing.content,source_url:existing.source_url,source_label:existing.source_label,status:'approved',changed_by:userId}});
         }
         return reply(200,{success:true,entry:updated,message:action==='approve'?'Learning entry approved and available to MADSI agents.':'Learning entry archived and excluded from agent context.'});
+      }
+
+      // MADSI_TOOL_REGISTRY: owner-managed proposals; generated code is stored as an artifact and NEVER executed dynamically.
+      if(path==='/tools'&&req.method==='GET'){
+        const rows=await db('madsi_tools?select=id,slug,name,description,version,status,input_schema,output_schema,test_report,created_at,updated_at&order=updated_at.desc&limit=100');
+        return reply(200,{tools:(rows||[]).filter(tool=>isOwner||tool.status==='approved'),executionEnabled:false});
+      }
+      if(path==='/tools'&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const input=await readBody(req),proposal=validateToolProposal(input);
+        const existing=(await db('madsi_tools?slug=eq.'+encodeURIComponent(proposal.slug)+'&select=id&limit=1'))?.[0];
+        if(existing)throw fault(409,'A tool with this slug already exists');
+        const row=(await db('madsi_tools',{method:'POST',body:{...proposal,created_by:userId,updated_by:userId,status:'draft'}}))?.[0];
+        if(!row)throw fault(503,'Tool proposal could not be saved');
+        return reply(201,{tool:row,executionEnabled:false,message:'Tool proposal saved as a draft. It is not executable or available to customers until separately reviewed and integrated.'});
+      }
+      const toolParts=path.split('/');
+      if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&['approve','disable'].includes(toolParts[3])&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const toolId=toolParts[2],action=toolParts[3],nextStatus=action==='approve'?'approved':'disabled';
+        const updated=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&status=neq.disabled',{method:'PATCH',body:{status:nextStatus,updated_by:userId,updated_at:new Date().toISOString(),...(action==='approve'?{approved_by:userId,approved_at:new Date().toISOString()}:{})}}))?.[0];
+        if(!updated)throw fault(404,'Tool proposal not found or already disabled');
+        return reply(200,{tool:updated,executionEnabled:false,message:action==='approve'?'Proposal approved for integration review. Approval does not execute generated code or install a runtime tool.':'Tool proposal disabled.'});
       }
 
       if(req.method==='GET'&&path==='/registry')return reply(200,{agents:isOwner?AGENTS:{auth:AGENTS.auth}});
