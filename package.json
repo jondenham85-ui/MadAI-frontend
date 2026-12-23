@@ -45,6 +45,6 @@
   },
   "type": "module",
   "overrides": {
-    "fflate": "0.7.6"
+    "fflate": "0.7.5"
   }
 }
