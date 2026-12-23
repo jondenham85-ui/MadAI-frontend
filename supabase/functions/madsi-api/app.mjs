@@ -298,7 +298,10 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       const plan=url.searchParams.get('plan')||'',interval=url.searchParams.get('interval')||'month';
       if(!['month','year'].includes(interval))reject(400,'Unknown billing interval');
       if(!Object.hasOwn(links[interval],plan))reject(400,'Unknown subscription plan');
-      const checkout=new URL(links[interval][plan]);checkout.searchParams.set('client_reference_id',uid);checkout.searchParams.set('locked_prefilled_email',profile.email);
+      // The live Christmas founders Payment Link is verified for Chat monthly: 7-day trial, $9.99 base price, and the prefilled $3-off promotion code for the first three paid months.
+      const checkoutUrl=plan==='chat'&&interval==='month'?'https://buy.stripe.com/8x28wRbq8bNu2XXco11oI0h':links[interval][plan];
+      const checkout=new URL(checkoutUrl);checkout.searchParams.set('client_reference_id',uid);checkout.searchParams.set('locked_prefilled_email',profile.email);
+      if(plan==='chat'&&interval==='month')checkout.searchParams.set('prefilled_promo_code','MADSI5FREE');
       return reply(200,{url:checkout.toString(),plan,interval});
     }
     if(path==='/billing/portal'&&req.method==='POST'){
