@@ -4,7 +4,7 @@
 
 The Tool Registry is a proposal and review system only. It stores source artifacts and JSON contracts. The owner-only static review endpoint computes a SHA-256 digest and screens for selected dynamic-code, network, process, filesystem, and credential-related patterns. It does not execute source code. Static findings are heuristics, not proof of safety; a clean result is not a security certification. The production MADSI Agents Edge Function must never evaluate, import, dynamically load, or execute registry artifact text. A registry status of `approved` means approved for technical integration review only; it is not permission to execute, publish, or expose a tool to customers.
 
-## Required architecture before execution is enabled
+## Preferred no-new-subscription architecture\n\nMADSI should manage its tool lifecycle inside its existing backend. The registry may store and statically review generated artifacts, but generated source remains data and is never evaluated by the Agents API. The owner-only `/tools/:id/stage` route is now a first-party integration-readiness check: it verifies owner access, approved status, immutable digest, and the input contract, then records that generated-code execution was blocked. It does not call Cloudflare or any external runner. A tool becomes runnable only after its behavior is implemented as a reviewed, allowlisted first-party adapter and shipped through the normal CI/CD release process. This avoids a new Cloudflare subscription while preserving a clear trust boundary.\n\nThe `madsi-tool-runner/` Dynamic Worker scaffold remains in the repository for future optional isolated execution, but it is not required, deployed, connected, or used by the current staging route.\n\n## Required architecture before any arbitrary generated-code execution is enabled
 
 1. **Separate execution trust boundary**
    - Run tools in a dedicated isolated runtime, separate from the MADSI Agents API and its service-role credentials.
@@ -58,11 +58,11 @@ Execution must remain disabled until all of the following are demonstrated in a 
 1. Keep the existing registry proposal-only and close any source-artifact exposure to non-owners.
 2. Add immutable version/digest and audit-event storage.
 3. Deploy the separate runner only to a dedicated non-production Worker with no production secrets or data, after the staging account and secret-management path are explicitly verified.
-4. Complete the owner-only server-side caller, verify the dedicated runner secret, add rate/concurrency limits, and pass adversarial sandbox tests.
-5. Add owner-only staging and explicit release approval.
+4. Implement and test reviewed first-party adapters for specific tool capabilities; add rate/concurrency limits, audit logging, a kill switch, and rollback.
+5. Add owner-only integration review and explicit release approval.
 6. Run the release gates, then enable a narrowly scoped first-party tool.
 
-**Current status:** Registry proposal handling, owner-only static artifact screening, immutable version snapshots, and append-only lifecycle audit events are implemented in the draft branch. A separate Cloudflare Dynamic Worker runner scaffold is implemented with a Worker Loader binding, fresh isolate per invocation, outbound network disabled, no host bindings, a 50 ms CPU ceiling, one-subrequest ceiling, five-second host deadline, bounded request/input/output sizes, strict bearer authentication, and SHA-256 artifact matching. An owner-only staging route now verifies the current approved registry row against its immutable version, validates input/output against a deliberately bounded JSON Schema subset, calls only a dedicated HTTPS `workers.dev` runner, and appends staging audit events. The staging route is not enabled until the runner URL and secret are configured, the migrations are applied to an isolated staging database, and adversarial tests pass. No customer-facing execution is enabled. No registry artifact is executable through the production Agents API.
+**Current status:** Registry proposal handling, owner-only static artifact screening, immutable version snapshots, and append-only lifecycle audit events are implemented in the draft branch. The owner-only readiness route verifies approval, immutable digest, and input contract, records an `execution_blocked` audit event, and explicitly does not execute generated source or call an external runner. Customer execution remains disabled. First-party adapters still need to be implemented for specific approved capabilities and released through normal CI/CD.
 
 ## Immutable version and audit storage checkpoint
 
