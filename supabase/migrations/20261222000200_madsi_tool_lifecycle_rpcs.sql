@@ -14,7 +14,7 @@ begin
   if coalesce(
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
     nullif(current_setting('request.jwt.claim.role', true), '')
-  ) <> 'service_role' then
+  ) is distinct from 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
@@ -73,7 +73,7 @@ begin
   if coalesce(
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
     nullif(current_setting('request.jwt.claim.role', true), '')
-  ) <> 'service_role' then
+  ) is distinct from 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
