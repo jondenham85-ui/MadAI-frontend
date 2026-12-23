@@ -25,6 +25,17 @@ const env = (run: () => Promise<unknown>, capture?: (options: unknown) => void):
   },
 });
 
+test("fails closed when the runner secret is missing", async () => {
+  const missingSecret = env(async () => assert.fail("must not execute"));
+  missingSecret.MADSI_RUNNER_TOKEN = "";
+  const response = await runner.fetch(request({
+    artifact: "return input;",
+    artifact_sha256: await digest("return input;"),
+    input: {},
+  }), missingSecret);
+  assert.equal(response.status, 401);
+});
+
 test("rejects unauthorized requests before parsing or executing code", async () => {
   const response = await runner.fetch(new Request("https://runner.example.workers.dev/", {
     method: "POST", headers: { "content-type": "application/json" }, body: "{}",
@@ -81,4 +92,40 @@ test("rejects oversized input and oversized output", async () => {
     artifact, artifact_sha256: await digest(artifact), input: {},
   }), env(async () => "x".repeat(33_000)));
   assert.equal(largeOutput.status, 413);
+});
+
+
+test("creates a new Dynamic Worker for each separate request", async () => {
+  const artifact = "return input;";
+  let loads = 0;
+  const sandboxIds: number[] = [];
+  const isolatedEnv = {
+    MADSI_RUNNER_TOKEN: token,
+    LOADER: {
+      load() {
+        loads++;
+        const id = loads;
+        sandboxIds.push(id);
+        return { getEntrypoint: () => ({ run: async () => ({ invocation: id }) }) };
+      },
+    },
+  } as any;
+  const body = { artifact, artifact_sha256: await digest(artifact), input: {} };
+  const first = await runner.fetch(request(body), isolatedEnv);
+  const second = await runner.fetch(request(body), isolatedEnv);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.deepEqual(await first.json(), { result: { invocation: 1 } });
+  assert.deepEqual(await second.json(), { result: { invocation: 2 } });
+  assert.equal(loads, 2);
+  assert.deepEqual(sandboxIds, [1, 2]);
+});
+
+test("rejects an oversized raw request before loading generated code", async () => {
+  const oversized = await runner.fetch(request({
+    artifact: "return input;",
+    artifact_sha256: await digest("return input;"),
+    input: "x".repeat(50_000),
+  }), env(async () => assert.fail("must not execute")));
+  assert.equal(oversized.status, 413);
 });
