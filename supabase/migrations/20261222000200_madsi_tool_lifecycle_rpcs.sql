@@ -11,7 +11,7 @@ declare
   v_tool public.madsi_tools%rowtype;
   v_version public.madsi_tool_versions%rowtype;
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(\n    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',\n    nullif(current_setting('request.jwt.claim.role', true), '')\n  ) <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
@@ -67,7 +67,7 @@ declare
   v_version_id uuid;
   v_event text;
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(\n    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',\n    nullif(current_setting('request.jwt.claim.role', true), '')\n  ) <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_actor is null or not exists (select 1 from auth.users where id = p_actor) then
