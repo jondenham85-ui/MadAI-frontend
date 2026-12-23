@@ -341,45 +341,22 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         return reply(200,{success:true,entry:updated,message:action==='approve'?'Learning entry approved and available to MADSI agents.':'Learning entry archived and excluded from agent context.'});
       }
 
-      // Owner-only staging execution. This never enables customer execution or production tools.
+      // Owner-only first-party readiness check. Generated artifact text is never executed here.
       const stageParts=path.split('/');
       if(stageParts[1]==='tools'&&UUID.test(stageParts[2]||'')&&stageParts[3]==='stage'&&req.method==='POST'){
         if(!isOwner)throw fault(403,'Owner access required');
         const toolId=stageParts[2],input=await readBody(req);
         const tool=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,slug,status,version,artifact_sha256,test_report&limit=1'))?.[0];
         if(!tool)throw fault(404,'Tool proposal not found');
-        if(tool.status!=='approved')throw fault(409,'Only owner-approved proposals can enter isolated staging');
+        if(tool.status!=='approved')throw fault(409,'Only owner-approved proposals can enter integration review');
         const review=tool.test_report?.analysis;
-        if(!review||review.artifact_sha256!==tool.artifact_sha256||review.result!=='no_known_risky_patterns_detected')throw fault(409,'A matching clean static review is required before staging');
-        const version=(await db('madsi_tool_versions?tool_id=eq.'+encodeURIComponent(toolId)+'&version=eq.'+encodeURIComponent(tool.version)+'&select=id,artifact,artifact_sha256,input_schema,output_schema&limit=1'))?.[0];
+        if(!review||review.artifact_sha256!==tool.artifact_sha256||review.result!=='no_known_risky_patterns_detected')throw fault(409,'A matching clean static review is required before integration review');
+        const version=(await db('madsi_tool_versions?tool_id=eq.'+encodeURIComponent(toolId)+'&version=eq.'+encodeURIComponent(tool.version)+'&select=id,artifact_sha256,input_schema,output_schema&limit=1'))?.[0];
         if(!version||version.artifact_sha256!==tool.artifact_sha256)throw fault(409,'Immutable tool version or artifact digest could not be verified');
         const inputError=validateJsonValue(version.input_schema,input);
         if(inputError)throw fault(400,'Tool input does not match its approved contract: '+inputError);
-        const runnerUrl=getEnv('MADSI_TOOL_RUNNER_URL')?.trim();
-        const runnerToken=getEnv('MADSI_RUNNER_TOKEN');
-        let parsedRunnerUrl;
-        try{parsedRunnerUrl=new URL(runnerUrl)}catch{throw fault(503,'Isolated staging runner is not configured')}
-        if(parsedRunnerUrl.protocol!=='https:'||!parsedRunnerUrl.hostname.endsWith('.workers.dev')||parsedRunnerUrl.port||parsedRunnerUrl.username||parsedRunnerUrl.password||parsedRunnerUrl.search||parsedRunnerUrl.hash||!runnerToken)throw fault(503,'Isolated staging runner must use its dedicated HTTPS workers.dev endpoint and configured credentials');
-        await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'staging_requested',metadata:{artifact_sha256:version.artifact_sha256,mode:'owner_only_staging'}}});
-        let response;
-        try{
-          response=await fetchImpl(parsedRunnerUrl.toString(),{method:'POST',headers:{Authorization:'Bearer '+runnerToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({artifact:version.artifact,artifact_sha256:version.artifact_sha256,input}),signal:AbortSignal.timeout(7000),cache:'no-store'});
-        }catch{
-          await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'execution_blocked',metadata:{reason:'runner_unavailable',artifact_sha256:version.artifact_sha256}}});
-          throw fault(503,'Isolated staging runner could not be reached');
-        }
-        const result=await response.json().catch(()=>null);
-        if(!response.ok||!result||!Object.hasOwn(result,'result')){
-          await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'execution_blocked',metadata:{reason:'runner_rejected_or_failed',http_status:response.status,artifact_sha256:version.artifact_sha256}}});
-          throw fault(422,'Isolated runner rejected the tool or reported an execution failure');
-        }
-        const outputError=validateJsonValue(version.output_schema,result.result);
-        if(outputError){
-          await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'execution_blocked',metadata:{reason:'output_contract_mismatch',artifact_sha256:version.artifact_sha256}}});
-          throw fault(422,'Tool output did not match its approved contract');
-        }
-        await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'staging_completed',metadata:{artifact_sha256:version.artifact_sha256,mode:'owner_only_staging',outcome:'passed'}}});
-        return reply(200,{success:true,tool:{id:tool.id,slug:tool.slug,version:tool.version},result:result.result,mode:'owner_only_staging',customerExecutionEnabled:false});
+        await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'execution_blocked',metadata:{reason:'generated_code_execution_disabled',artifact_sha256:version.artifact_sha256,mode:'first_party_integration_review'}}});
+        return reply(200,{success:true,tool:{id:tool.id,slug:tool.slug,version:tool.version},result:{status:'not_executed',reason:'Generated code is never executed by the MADSI Agents API. Implement this capability as a reviewed first-party adapter on MADSI existing infrastructure.'},mode:'first_party_integration_review',customerExecutionEnabled:false,message:'Readiness check passed. No generated code was executed and no external runner is required. The next step is a reviewed first-party tool adapter.'});
       }
 
       // MADSI_TOOL_REGISTRY: owner-managed proposals; generated code is stored as an artifact and NEVER executed dynamically.
