@@ -10,14 +10,7 @@ const features=[
  {n:'03',icon:'◇',title:'Create real things',tag:'BUILD & CREATE',copy:'Create website, application, code and game source, then review and refine the work in your workspace. Generated source is not automatically published.'},
  {n:'04',icon:'◎',title:'Keep your momentum',tag:'CONTINUITY',copy:'Return to conversations, projects and useful context without starting from zero.'}
 ];
-const plans=[
- {name:'Free',price:'$0',detail:'20 chats and 3 tasks per day',id:'free'},
- {name:'Chat',price:'$9.99',detail:'200 chats and 3 tasks per day',id:'chat'},
- {name:'Tasks',price:'$19',detail:'200 chats, 25 tasks per day, and recurring AI workflows',id:'tasks'},
- {name:'Premium',price:'$49',detail:'Unlimited daily chat, 100 tasks/day, and website, code and game source generation',id:'premium'},
- {name:'Business Team',price:'$99',detail:'Unlimited daily chat, 500 tasks per user per day, and recurring AI workflows',id:'business_team'},
- {name:'Business Scale',price:'$299',detail:'Unlimited daily chat, 2,000 tasks per user per day, and recurring AI workflows',id:'business_scale'}
-];
+
 export default function HomePage(){
  const {user}=useUser();const [health,setHealth]=useState<Health|null>(null);const [checked,setChecked]=useState(false);
  useEffect(()=>{let active=true;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);fetch('/api/madsi-inference',{method:'GET',signal:controller.signal,cache:'no-store'}).then(async response=>{if(!response.ok)throw new Error('Inference health unavailable');return await response.json() as Health}).then(data=>{if(active)setHealth(data)}).catch(()=>{}).finally(()=>{clearTimeout(timer);if(active)setChecked(true)});return()=>{active=false;clearTimeout(timer);controller.abort()}},[]);
@@ -57,12 +50,7 @@ export default function HomePage(){
    </div>
    <div className="nx-workforce-foot"><span>ONE SHARED MISSION · HUMAN REVIEW · APPROVAL BEFORE CONSEQUENT ACTIONS</span><a href={startHref}>Try the Farmers free ↗</a></div>
   </section>
-  <section className="nx-capabilities"><div className="nx-section-title"><div><small>SIMPLE, SCALABLE PLANS</small><h2>Start free.<br/><span>Scale when you're ready.</span></h2></div><p>Choose the capacity that fits your work. Monthly and annual billing options are available.</p></div>
-   <div className="nx-feature-grid">{plans.map((plan,index)=><article key={plan.id}><div className="nx-feature-meta"><span>{plan.id==='premium'?'FULL CREATION':plan.id==='free'?'START FREE':'MADSI PLAN'}</span><span>{plan.id==='business_scale'?'HIGH VOLUME':plan.id==='free'?'NO COST':'MONTHLY'}</span></div><h3>{plan.name}</h3><p className="nx-plan-price">{plan.price}<span>/ month</span></p><p>{plan.detail}</p><a href={plan.id==='free'?(user?'/synth':'/signup'):user?'/pricing?checkout='+plan.id+'&interval=month':'/signup?plan='+plan.id+'&interval=month'}>{plan.id==='free'?(user?'Open workspace ↗':'Start free ↗'):'Choose plan & checkout ↗'}</a></article>)}</div>
-   <div className="nx-home-actions"><a className="nx-primary-cta" href="/pricing">Compare all plans <b>↗</b></a><a className="nx-secondary-cta" href={startHref}> {user?'Go to workspace':'Start with Free'} </a></div>
-  </section>
-  <section className="nx-home-banner"><div><small>THE MADSI BUSINESS STARTER KIT · $19 ONE-TIME</small><h2>Turn a good idea into a real business.</h2><p>Get the 30-day launch workbook, customer discovery tools, pricing worksheets and ready-to-use AI prompts. Digital download. No subscription.</p></div><a href="/starter-kit">Explore the starter kit <b>↗</b></a></section>
-  <section className="nx-home-banner"><div><small>BUSINESS SERVICES · FROM $49</small><h2>Get practical help moving your business forward.</h2><p>Choose a website and lead checkup, a focused launch plan, or a deeper growth starter package. Each purchase is reviewed and fulfilled by the MADSI team.</p></div><a href="/services">Explore business services <b>↗</b></a></section>
+  <section className="nx-home-banner"><div><small>PLANS THAT GROW WITH YOU</small><h2>Start free. Upgrade only when you need more.</h2><p>Use MADSI free for everyday chat and a few tasks. Compare paid plans only when you need more capacity, workflows or creation tools.</p></div><a href="/pricing">Compare MADSI plans <b>↗</b></a></section>
   <section className="nx-home-bottom"><div><small>YOUR NEXT CHAPTER STARTS HERE</small><h2>Bring the ambition.<br/><span>Build the next step.</span></h2></div><a href={startHref}>{user?'Enter MADSI':'Get started free'} ↗</a></section>
   <footer className="nx-home-footer"><a href="/">MADSI <small>MAD SYNTHETIC INTELLIGENCE</small></a><div><a href="/synth">Workspace</a><a href="#systems">Capabilities</a><a href="/pricing">Plans</a><a href="/developers">Developers</a><a href="/login">Sign in</a></div></footer>
  </main></>;
