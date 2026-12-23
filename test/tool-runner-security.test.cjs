@@ -77,3 +77,9 @@ test('each invocation creates a fresh Dynamic Worker rather than reusing executa
   assert.match(source, /env\.LOADER\.load\(/);
   assert.doesNotMatch(source, /env\.LOADER\.get\(/);
 });
+
+
+test('generated artifact runs in a strict function with no WorkerEntrypoint receiver', () => {
+  assert.match(source, /async function \(\) \{[\\s\\S]*?\\$\{artifact\}[\\s\\S]*?\}\\.call\(undefined\)/);
+  assert.doesNotMatch(source, /async \(\) => \{[\\s\\S]*?\\$\{artifact\}/);
+});
