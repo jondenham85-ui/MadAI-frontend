@@ -30,6 +30,38 @@ jobs:
         run: |
           set -o pipefail
           npm install 2>&1 | tee "$RUNNER_TEMP/madsi-install.log"
+      - name: Capture dependency security audit
+        id: audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > "$RUNNER_TEMP/madsi-audit.json"
+          audit_status=$?
+          set -e
+          printf 'npm audit exit code: %s\n' "$audit_status"
+          node - "$RUNNER_TEMP/madsi-audit.json" <<'NODE'
+          const fs = require('node:fs');
+          const file = process.argv[2];
+          try {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const counts = report.metadata?.vulnerabilities || {};
+            const names = Object.keys(report.vulnerabilities || {});
+            console.log('Vulnerability totals:', JSON.stringify(counts));
+            console.log('Affected package names:', names.join(', ') || 'none reported');
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+                '## Dependency audit diagnostic\n\n' +
+                '| Severity | Count |\n| --- | ---: |\n' +
+                ['info','low','moderate','high','critical'].map(k => '| ' + k + ' | ' + (counts[k] || 0) + ' |').join('\n') +
+                '\n\nFull npm audit JSON report is attached as a workflow artifact. No automatic fixes were applied.\n');
+            }
+          } catch (error) {
+            console.error('Could not parse npm audit JSON:', error.message);
+            process.exitCode = 1;
+          }
+          NODE
       - name: Test complete regression suite
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -76,7 +108,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frontend-checks-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/madsi-*.log
+          path: |
+            ${{ runner.temp }}/madsi-*.log
+            ${{ runner.temp }}/madsi-audit.json
           if-no-files-found: warn
           retention-days: 7
       - name: Require all checks to pass

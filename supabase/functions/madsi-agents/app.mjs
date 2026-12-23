@@ -3,6 +3,7 @@ import { evaluateMathRequest } from './calculator.mjs';
 import { parseAgentOutput } from './structured-output.mjs';
 import { resolveSession } from './session.mjs';
 import { Cron } from 'npm:croner@9.1.0';
+import { analyzeToolArtifact, validateJsonValue, validateToolProposal } from './tool-registry.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENTS=Object.freeze({
@@ -338,6 +339,62 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
           await db('madsi_knowledge_revisions',{method:'POST',body:{knowledge_id:existing.id,version:existing.version,title:existing.title,category:existing.category,content:existing.content,source_url:existing.source_url,source_label:existing.source_label,status:'approved',changed_by:userId}});
         }
         return reply(200,{success:true,entry:updated,message:action==='approve'?'Learning entry approved and available to MADSI agents.':'Learning entry archived and excluded from agent context.'});
+      }
+
+      // Owner-only first-party readiness check. Generated artifact text is never executed here.
+      const stageParts=path.split('/');
+      if(stageParts[1]==='tools'&&UUID.test(stageParts[2]||'')&&stageParts[3]==='stage'&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const toolId=stageParts[2],input=await readBody(req);
+        const tool=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,slug,status,version,artifact_sha256,test_report&limit=1'))?.[0];
+        if(!tool)throw fault(404,'Tool proposal not found');
+        if(tool.status!=='approved')throw fault(409,'Only owner-approved proposals can enter integration review');
+        const review=tool.test_report?.analysis;
+        if(!review||review.artifact_sha256!==tool.artifact_sha256||review.result!=='no_known_risky_patterns_detected')throw fault(409,'A matching clean static review is required before integration review');
+        const version=(await db('madsi_tool_versions?tool_id=eq.'+encodeURIComponent(toolId)+'&version=eq.'+encodeURIComponent(tool.version)+'&select=id,artifact_sha256,input_schema,output_schema&limit=1'))?.[0];
+        if(!version||version.artifact_sha256!==tool.artifact_sha256)throw fault(409,'Immutable tool version or artifact digest could not be verified');
+        const inputError=validateJsonValue(version.input_schema,input);
+        if(inputError)throw fault(400,'Tool input does not match its approved contract: '+inputError);
+        await db('madsi_tool_events',{method:'POST',body:{tool_id:tool.id,version_id:version.id,actor_id:userId,event_type:'execution_blocked',metadata:{reason:'generated_code_execution_disabled',artifact_sha256:version.artifact_sha256,mode:'first_party_integration_review'}}});
+        return reply(200,{success:true,tool:{id:tool.id,slug:tool.slug,version:tool.version},result:{status:'not_executed',reason:'Generated code is never executed by the MADSI Agents API. Implement this capability as a reviewed first-party adapter on MADSI existing infrastructure.'},mode:'first_party_integration_review',customerExecutionEnabled:false,message:'Readiness check passed. No generated code was executed and no external runner is required. The next step is a reviewed first-party tool adapter.'});
+      }
+
+      // MADSI_TOOL_REGISTRY: owner-managed proposals; generated code is stored as an artifact and NEVER executed dynamically.
+      if(path==='/tools'&&req.method==='GET'){
+        const rows=await db('madsi_tools?select=id,slug,name,description,version,status,input_schema,output_schema,artifact,artifact_sha256,test_report,created_at,updated_at&order=updated_at.desc&limit=100');
+        const visible=(rows||[]).filter(tool=>isOwner||tool.status==='approved').map(tool=>{if(isOwner)return tool;const {artifact,...publicTool}=tool;return publicTool;});
+        return reply(200,{tools:visible,executionEnabled:false});
+      }
+      if(path==='/tools'&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const input=await readBody(req),proposal=validateToolProposal(input);
+        const analysis=await analyzeToolArtifact(proposal.artifact);
+        const result=await db('rpc/madsi_create_tool_proposal',{method:'POST',body:{p_tool:{...proposal,artifact_sha256:analysis.artifact_sha256},p_actor:userId}});
+        const row=result?.tool;
+        if(!row)throw fault(503,'Tool proposal and immutable audit records could not be saved');
+        return reply(201,{tool:row,versionId:result.version_id,executionEnabled:false,message:'Tool proposal, immutable source snapshot, and audit event saved atomically. It is not executable or available to customers until separately reviewed and integrated.'});
+      }
+      const toolParts=path.split('/');
+      if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&toolParts[3]==='analyze'&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const toolId=toolParts[2];
+        const existing=(await db('madsi_tools?id=eq.'+encodeURIComponent(toolId)+'&select=id,artifact,status,artifact_sha256&limit=1'))?.[0];
+        if(!existing)throw fault(404,'Tool proposal not found');
+        if(existing.status==='disabled')throw fault(409,'Disabled tool proposals cannot be analyzed');
+        const analysis=await analyzeToolArtifact(existing.artifact);
+        if(analysis.artifact_sha256!==existing.artifact_sha256)throw fault(409,'Stored artifact digest does not match the source. The proposal is blocked for manual investigation.');
+        const result=await db('rpc/madsi_transition_tool',{method:'POST',body:{p_tool_id:toolId,p_action:'analyze',p_actor:userId,p_review_report:analysis}});
+        const updated=result?.tool;
+        if(!updated)throw fault(409,'Static review and audit event could not be saved');
+        return reply(200,{tool:{id:updated.id,slug:updated.slug,status:updated.status,test_report:updated.test_report},analysis,executionEnabled:false});
+      }
+      if(toolParts[1]==='tools'&&UUID.test(toolParts[2]||'')&&['approve','disable'].includes(toolParts[3])&&req.method==='POST'){
+        if(!isOwner)throw fault(403,'Owner access required');
+        const toolId=toolParts[2],action=toolParts[3];
+        const result=await db('rpc/madsi_transition_tool',{method:'POST',body:{p_tool_id:toolId,p_action:action,p_actor:userId,p_review_report:{}}});
+        const updated=result?.tool;
+        if(!updated)throw fault(409,'Tool lifecycle transition and audit event could not be saved');
+        return reply(200,{tool:updated,executionEnabled:false,message:action==='approve'?'Proposal approved for integration review and audit event recorded. Approval does not execute generated code or install a runtime tool.':'Tool proposal disabled and audit event recorded.'});
       }
 
       if(req.method==='GET'&&path==='/registry')return reply(200,{agents:isOwner?AGENTS:{auth:AGENTS.auth}});
