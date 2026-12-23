@@ -94,7 +94,7 @@ async function runIsolated(env: Env, artifact: string, input: unknown): Promise<
       async run() {
         const input = JSON.parse(${inputLiteral});
         // Use a strict ordinary function with an explicit undefined receiver.
-        // An arrow here would inherit the WorkerEntrypoint instance as `this`,
+        // An arrow here would inherit the WorkerEntrypoint instance as this,
         // unnecessarily exposing its host-side context to the artifact.
         return await (async function () {
           ${artifact}
