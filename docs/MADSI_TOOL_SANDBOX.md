@@ -78,7 +78,7 @@ A separate scaffold now exists at `madsi-tool-runner/`. It uses Cloudflare Dynam
 
 The separate runner scaffold:
 - loads one fresh Dynamic Worker per request;
-- passes no host environment bindings to generated code;
+- passes no host environment bindings to generated code and invokes the generated artifact inside a strict function with an explicit `undefined` receiver, so it does not inherit the `WorkerEntrypoint` instance as `this`;
 - sets `globalOutbound: null` to deny outbound network access;
 - sets a 50 ms CPU limit and a five-second host response deadline;
 - bounds request, input, and output sizes;
