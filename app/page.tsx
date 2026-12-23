@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Header from '@/components/layout/Header';
+import ChristmasOffer from '@/components/billing/ChristmasOffer';
 import {useUser} from '@/context/UserContext';
 type Health={status:string;service?:string;provider?:string;model?:string};
 const features=[
@@ -32,6 +33,7 @@ export default function HomePage(){
    <div className="nx-hero-actions"><a className="nx-primary-cta" href={startHref}>{user?'Open your workspace':'Start free'} <b>↗</b></a><a className="nx-secondary-cta" href="/pricing">See plans & pricing ↓</a></div>
    <div className="nx-trust" aria-label="Free plan details"><span>FREE PLAN · 20 CHATS / DAY</span><i/> <span>3 TASKS / DAY</span><i/> <span>NO CARD REQUIRED</span></div>
   </div><div className="nx-visual" aria-label="MADSI synthetic intelligence visual"><div className="nx-visual-grid"/><div className="nx-ring nx-ring-one"/><div className="nx-ring nx-ring-two"/><div className="nx-ring nx-ring-three"/><div className="nx-orb"><span>M</span><small>MADSI</small><em>SYNTHETIC INTELLIGENCE</em></div><div className="nx-orbit-tag nx-tag-a">◉ THINK</div><div className="nx-orbit-tag nx-tag-b">⌘ DIRECT</div><div className="nx-orbit-tag nx-tag-c">◇ CREATE</div><div className="nx-visual-caption">CONNECTED INTELLIGENCE <b>01 / 04</b></div></div></section>
+  <ChristmasOffer />
   <section className="nx-home-banner"><div><small>YOUR FIRST MADSI SESSION</small><h2>Start with one real task.</h2><p>Ask a question, outline a project, research an idea or create a first draft. Review the result, refine it, and upgrade only when you need more capacity.</p></div><a href={startHref}>{user?'Launch workspace':'Create your free account'} <b>↗</b></a></section>
   <section id="systems" className="nx-capabilities"><div className="nx-section-title"><div><small>THE MADSI SYSTEM</small><h2>From first question<br/><span>to finished work.</span></h2></div><p>One connected workspace for the thinking, planning and creating that moves your goals forward.</p></div>
    <div className="nx-feature-grid">{features.map(f=><article key={f.n}><div className="nx-feature-meta"><span>{f.n} / MODULE</span><span>{f.tag}</span></div><div className="nx-feature-icon">{f.icon}</div><h3>{f.title}</h3><p>{f.copy}</p><a href={startHref}>Explore in MADSI ↗</a></article>)}</div>
