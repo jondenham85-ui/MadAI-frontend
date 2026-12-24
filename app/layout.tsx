@@ -17,14 +17,14 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase:new URL('https://www.madmadisonai.com'),
-  title:{default:'MADSI — AI Workspace for Chat, Tasks & Creation',template:'%s | MADSI'},
+  title: { default: 'MADSI — AI Workspace for Chat, Tasks & Creation', template: '%s | MADSI' },
   description: 'Meet MADSI, your connected AI workspace for intelligent conversations, task workflows, and creating websites, code, and projects. Start free.',
   applicationName: 'MADSI',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'MADSI', statusBarStyle: 'black-translucent' },
   icons: {
     icon: [{ url: '/madsi-icon.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/madsi-icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   keywords: ['AI workspace', 'AI assistant', 'AI task automation', 'AI website builder', 'AI coding assistant', 'MAD Synthetic Intelligence'],
   alternates: { canonical: '/' },
