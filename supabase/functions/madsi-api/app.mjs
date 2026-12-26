@@ -92,6 +92,7 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       }
       if(event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded'){
         const serviceOffers={
+          plink_1UicSLRBJ2oeQClDFsEb37eD:{offer_key:'website_checkup_49',offer_name:'MADSI Website & Lead Checkup'},
           plink_1UklrXRBJ2oeQClDzXq3etC3:{offer_key:'founding_business_setup_99',offer_name:'MADSI Founding Business Customer Setup'},
           plink_1UklrkRBJ2oeQClDL8IdedAs:{offer_key:'business_assistance_monthly_29',offer_name:'MADSI Business Assistance'}
         };
