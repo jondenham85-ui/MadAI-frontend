@@ -223,6 +223,37 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       if(completed.error)return reply(503,{error:'Webhook completion could not be recorded'});
       return reply(200,{received:true});
     }
+    if(path==='/service-intake'&&req.method==='POST'){
+      const input=await jsonBody(req,8192);
+      const sessionId=text(input.sessionId,undefined,255).trim();
+      const email=text(input.email,undefined,254).trim().toLowerCase();
+      const businessName=text(input.businessName,undefined,120).trim();
+      const website=text(input.website,'',500).trim();
+      const goals=text(input.goals,undefined,2400).trim();
+      if(!/^cs_live_[A-Za-z0-9_]+$/.test(sessionId))reject(400,'A valid live Stripe checkout session is required');
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))reject(400,'Enter the email address used at checkout');
+      if(!businessName||!goals)reject(400,'Business name and project goals are required');
+      if(website){let parsed;try{parsed=new URL(website);}catch{reject(400,'Enter a valid website URL');}if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password)reject(400,'Website URL must use HTTP or HTTPS');}
+      const stripeSecret=getEnv('STRIPE_SECRET_KEY');
+      if(!stripeSecret)reject(503,'Payment verification is temporarily unavailable');
+      let stripeResponse;
+      try{stripeResponse=await fetchImpl('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(sessionId),{headers:{Authorization:'Bearer '+stripeSecret},cache:'no-store'});}catch{reject(503,'Unable to verify your payment with Stripe');}
+      const session=await stripeResponse.json().catch(()=>({}));
+      if(!stripeResponse.ok||!session?.id){if(stripeResponse.status===404)reject(404,'Stripe checkout session was not found');reject(503,'Payment verification is temporarily unavailable');}
+      const checkoutEmail=String(session.customer_details?.email||session.customer_email||'').trim().toLowerCase();
+      if(session.livemode!==true||session.payment_status!=='paid'||session.payment_link!=='plink_1UicSLRBJ2oeQClDFsEb37eD'||Number(session.amount_subtotal)!==4900||String(session.currency||'').toLowerCase()!=='usd')reject(403,'This checkout is not a completed MADSI Website & Lead Checkup payment');
+      if(!checkoutEmail||checkoutEmail!==email)reject(403,'Use the same email address you entered at Stripe checkout');
+      const base=getEnv('SUPABASE_URL'),serviceKey=getEnv('SUPABASE_SERVICE_ROLE_KEY');
+      if(!base||!serviceKey)reject(503,'Order storage is temporarily unavailable');
+      const admin=createClient(base,serviceKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+      const existing=await admin.from('madsi_service_orders').select('id,intake').eq('checkout_session_id',sessionId).eq('payment_link_id','plink_1UicSLRBJ2oeQClDFsEb37eD').maybeSingle();
+      if(existing.error)reject(503,'Your paid order could not be loaded');
+      if(!existing.data)reject(409,'Your payment is confirmed. Your order is still being registered; please wait a moment and submit again.');
+      const intake={...(existing.data.intake&&typeof existing.data.intake==='object'?existing.data.intake:{}),business_name:businessName,website:website||null,goals,submitted_at:new Date().toISOString()};
+      const saved=await admin.from('madsi_service_orders').update({intake,updated_at:new Date().toISOString()}).eq('id',existing.data.id).select('id').single();
+      if(saved.error||!saved.data)reject(503,'Your project details could not be saved. Please try again.');
+      return reply(200,{success:true,message:'Your payment is verified and your project details have been saved. MADSI will review your order and follow up by email.'});
+    }
     const authorization=req.headers.get('authorization')||'';if(authorization.length>8192||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(authorization))reject(401,'Authentication required');
     const base=getEnv('SUPABASE_URL'),key=getEnv('SUPABASE_PUBLISHABLE_KEY')||getEnv('SUPABASE_ANON_KEY');if(!base||!key)reject(503,'API configuration unavailable');
     const options={persistSession:false,autoRefreshToken:false,detectSessionInUrl:false};
