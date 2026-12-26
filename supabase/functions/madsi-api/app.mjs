@@ -249,7 +249,7 @@ export function createHandler({createClient,getEnv,fetchImpl=fetch}){return asyn
       const existing=await admin.from('madsi_service_orders').select('id,intake').eq('checkout_session_id',sessionId).eq('payment_link_id','plink_1UicSLRBJ2oeQClDFsEb37eD').maybeSingle();
       if(existing.error)reject(503,'Your paid order could not be loaded');
       if(!existing.data)reject(409,'Your payment is confirmed. Your order is still being registered; please wait a moment and submit again.');
-      const intake={...(existing.data.intake&&typeof existing.data.intake==='object'?existing.data.intake:{}),business_name:businessName,website:website||null,goals,submitted_at:new Date().toISOString()};
+      const intake={...(existing.data.intake&&typeof existing.data.intake==='object'?existing.data.intake:{}),businessName,website:website||null,goals,submittedAt:new Date().toISOString()};
       const saved=await admin.from('madsi_service_orders').update({intake,updated_at:new Date().toISOString()}).eq('id',existing.data.id).select('id').single();
       if(saved.error||!saved.data)reject(503,'Your project details could not be saved. Please try again.');
       return reply(200,{success:true,message:'Your payment is verified and your project details have been saved. MADSI will review your order and follow up by email.'});
