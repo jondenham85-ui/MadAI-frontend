@@ -55,10 +55,11 @@ export function resolveAutonomyPolicy(serverPolicy) {
   const boundedInteger = (value, fallback, max) =>
     Number.isInteger(value) && value > 0 ? Math.min(value, max) : fallback;
 
+  const maxRunsPerDay = boundedInteger(serverPolicy.maxRunsPerDay, 0, 24);
   return Object.freeze({
-    enabled: serverPolicy.enabled === true && allowed.length > 0,
+    enabled: serverPolicy.enabled === true && allowed.length > 0 && maxRunsPerDay > 0,
     allowedOperations: Object.freeze(allowed),
-    maxRunsPerDay: boundedInteger(serverPolicy.maxRunsPerDay, 0, 24),
+    maxRunsPerDay,
     maxPromptCharacters: boundedInteger(serverPolicy.maxPromptCharacters, 8000, 8000),
     maxOutputCharacters: boundedInteger(serverPolicy.maxOutputCharacters, 12000, 12000),
     maxDurationMs: boundedInteger(serverPolicy.maxDurationMs, 60000, 60000),
