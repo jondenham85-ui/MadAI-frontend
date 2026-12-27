@@ -93,3 +93,9 @@ The first code increment adds `supabase/functions/madsi-agents/autonomy-policy.m
 - route any proposed external action to owner approval.
 
 This is a tested policy primitive, not yet wired into the scheduler or inference path. Existing workflows remain approval-required. No production database, Edge Function, billing configuration, schedule, or deployment was changed by this increment.
+
+## Internal authentication implementation
+
+A shared internal-auth module now provides SHA-256 scheduler-secret verification, constant-time digest comparison, and strict validation of internal inference requests. The existing MADSI Agents scheduler endpoint uses this shared verifier rather than maintaining a separate inline implementation.
+
+The next integration step is to use the same scheduler credential across the Agents Edge Function, the MADSI API internal execution endpoint, and the Cloudflare inference Worker. The inference Worker currently accepts user JWTs only; it has no scheduler-secret binding. Until the trusted internal path is implemented and tested end to end, scheduled AI execution must remain approval-gated and no production deployment should be activated.
