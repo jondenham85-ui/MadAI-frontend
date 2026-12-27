@@ -81,3 +81,15 @@ A model-produced proposal is never proof that an external action occurred. Recor
 - `executeAutomationRun` currently invokes the authenticated MADSI task API using a user Bearer token. The internal scheduler does not possess such a token. A service-role shortcut would bypass the current user-authentication/usage contract and is explicitly prohibited.
 
 These counts are point-in-time observations, not permanent guarantees.
+
+
+## Implementation progress
+
+The first code increment adds `supabase/functions/madsi-agents/autonomy-policy.mjs` and focused Node tests. The policy helpers:
+- default autonomy to off;
+- accept only server-supplied allowlisted internal operations;
+- reject external actions such as publishing, messaging, purchases, ads spend, refunds, payouts, ownership changes, and infrastructure changes;
+- bound run count, prompt/output sizes, and duration;
+- route any proposed external action to owner approval.
+
+This is a tested policy primitive, not yet wired into the scheduler or inference path. Existing workflows remain approval-required. No production database, Edge Function, billing configuration, schedule, or deployment was changed by this increment.
