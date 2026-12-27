@@ -3,6 +3,7 @@ import { evaluateMathRequest } from './calculator.mjs';
 import { parseAgentOutput } from './structured-output.mjs';
 import { resolveSession } from './session.mjs';
 import { Cron } from 'npm:croner@9.1.0';
+import { verifySchedulerSecret } from './internal-auth.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AGENTS=Object.freeze({
@@ -256,11 +257,7 @@ export function createHandler({getEnv,fetchImpl=fetch,askAIImpl=askAI,resolveSes
         if(!supplied||supplied.length>256)return reply(401,{error:'Scheduler authentication required'});
         const guard=(await db('madsi_scheduler_guard?select=secret_sha256&limit=1'))?.[0];
         if(!guard?.secret_sha256)return reply(503,{error:'Scheduler is not configured'});
-        const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(supplied)));
-        const actual=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
-        let mismatch=actual.length^guard.secret_sha256.length;
-        for(let i=0;i<Math.min(actual.length,guard.secret_sha256.length);i++)mismatch|=actual.charCodeAt(i)^guard.secret_sha256.charCodeAt(i);
-        if(mismatch!==0)return reply(401,{error:'Invalid scheduler credential'});
+        if(!await verifySchedulerSecret(supplied,guard.secret_sha256))return reply(401,{error:'Invalid scheduler credential'});
         const now=new Date(),staleBefore=new Date(now.getTime()-10*60*1000).toISOString();
         // Recover orphaned executions only after a conservative ten-minute lease window.
         // Conditional PATCH filters prevent overwriting a run that became active/recent again.
