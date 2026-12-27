@@ -7,6 +7,7 @@ test('autonomy is off by default and ignores absent or malformed server policy',
   assert.equal(AUTONOMY_DEFAULTS.enabled,false);
   assert.deepEqual(resolveAutonomyPolicy(null),AUTONOMY_DEFAULTS);
   assert.equal(resolveAutonomyPolicy({enabled:true,allowedOperations:[]}).enabled,false);
+  assert.equal(resolveAutonomyPolicy({enabled:true,allowedOperations:['market_research'],maxRunsPerDay:0}).enabled,false);
 });
 
 test('only explicitly allowlisted internal operations can be enabled',async()=>{
